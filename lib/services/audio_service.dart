@@ -16,6 +16,23 @@ class AudioService {
   Future<void> init() async {
     if (_isInitialized) return;
     await _player.setPlayerMode(PlayerMode.mediaPlayer);
+    try {
+      await _player.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: false,
+            contentType: AndroidContentType.sonification,
+            usageType: AndroidUsageType.alarm,
+            audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+          ),
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playback,
+            options: const {AVAudioSessionOptions.mixWithOthers},
+          ),
+        ),
+      );
+    } catch (_) {}
 
     _player.onPlayerComplete.listen((_) {
       _isPlaying = false;

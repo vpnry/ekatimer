@@ -7,6 +7,8 @@ class MeditationSession {
   final String timerMode;
   final bool completed;
   final String? notes;
+  final String? intention;
+  final int? rating;
 
   MeditationSession({
     required this.id,
@@ -17,6 +19,8 @@ class MeditationSession {
     this.timerMode = 'timed',
     this.completed = true,
     this.notes,
+    this.intention,
+    this.rating,
   });
 
   Map<String, dynamic> toMap() {
@@ -29,10 +33,13 @@ class MeditationSession {
       'timerMode': timerMode,
       'completed': completed ? 1 : 0,
       'notes': notes,
+      'intention': intention,
+      'rating': rating,
     };
   }
 
   factory MeditationSession.fromMap(Map<String, dynamic> map) {
+    final rawRating = map['rating'] as int?;
     return MeditationSession(
       id: map['id'] as String,
       startTime: DateTime.fromMillisecondsSinceEpoch(map['startTime'] as int),
@@ -44,6 +51,10 @@ class MeditationSession {
       timerMode: map['timerMode'] as String? ?? 'timed',
       completed: (map['completed'] as int?) == 1,
       notes: map['notes'] as String?,
+      intention: map['intention'] as String?,
+      rating: (rawRating != null && rawRating >= 1 && rawRating <= 5)
+          ? rawRating
+          : null,
     );
   }
 
@@ -56,6 +67,11 @@ class MeditationSession {
     String? timerMode,
     bool? completed,
     String? notes,
+    String? intention,
+    int? rating,
+    bool clearNotes = false,
+    bool clearIntention = false,
+    bool clearRating = false,
   }) {
     return MeditationSession(
       id: id ?? this.id,
@@ -65,7 +81,9 @@ class MeditationSession {
       targetDurationSeconds: targetDurationSeconds ?? this.targetDurationSeconds,
       timerMode: timerMode ?? this.timerMode,
       completed: completed ?? this.completed,
-      notes: notes ?? this.notes,
+      notes: clearNotes ? null : (notes ?? this.notes),
+      intention: clearIntention ? null : (intention ?? this.intention),
+      rating: clearRating ? null : (rating ?? this.rating),
     );
   }
 }

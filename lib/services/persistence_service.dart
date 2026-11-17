@@ -6,12 +6,8 @@ import '../models/vibration_config.dart';
 import '../utils/constants.dart';
 
 class PersistenceService {
-  static SharedPreferences? _prefs;
-
-  static Future<SharedPreferences> get prefs async {
-    _prefs ??= await SharedPreferences.getInstance();
-    return _prefs!;
-  }
+  static Future<SharedPreferences> get prefs =>
+      SharedPreferences.getInstance();
 
   static Future<AppSettings> loadSettings() async {
     final p = await prefs;
@@ -44,6 +40,7 @@ class PersistenceService {
       transparentWidget: p.getBool(AppConstants.prefTransparentWidget) ?? false,
       sessionDelaySeconds: p.getInt(AppConstants.prefSessionDelay) ?? 0,
       locale: p.getString(AppConstants.prefLocale) ?? 'system',
+      showQuotes: p.getBool(AppConstants.prefShowQuotes) ?? true,
 
     );
   }
@@ -111,6 +108,9 @@ class PersistenceService {
   static Future<void> setLocale(String locale) async =>
       saveString(AppConstants.prefLocale, locale);
 
+  static Future<void> setShowQuotes(bool enabled) async =>
+      saveBool(AppConstants.prefShowQuotes, enabled);
+
   static Future<void> saveUserQuotes(String quotesJson) async =>
       saveString(AppConstants.prefUserQuotes, quotesJson);
 
@@ -133,6 +133,7 @@ class PersistenceService {
     required int pauseDuration,
     required int endTime,
     int? pauseStartTime,
+    String? intention,
   }) async {
     final p = await prefs;
     await p.setInt(AppConstants.sessionStateStartTime, startTime);
@@ -145,6 +146,11 @@ class PersistenceService {
       await p.setInt(AppConstants.sessionStatePauseStartTime, pauseStartTime);
     } else {
       await p.remove(AppConstants.sessionStatePauseStartTime);
+    }
+    if (intention != null && intention.trim().isNotEmpty) {
+      await p.setString(AppConstants.sessionStateIntention, intention.trim());
+    } else {
+      await p.remove(AppConstants.sessionStateIntention);
     }
   }
 
@@ -160,6 +166,14 @@ class PersistenceService {
       'endTime': p.getInt(AppConstants.sessionStateEndTime) ?? 0,
       'pauseStartTime': p.getInt(AppConstants.sessionStatePauseStartTime) ?? 0,
     };
+  }
+
+  static Future<String?> loadActiveSessionIntention() async {
+    final p = await prefs;
+    final intention = p.getString(AppConstants.sessionStateIntention);
+    return (intention != null && intention.trim().isNotEmpty)
+        ? intention.trim()
+        : null;
   }
 
   static Future<String?> loadActiveSessionMode() async {
@@ -181,6 +195,7 @@ class PersistenceService {
     await p.remove(AppConstants.sessionStatePauseDuration);
     await p.remove(AppConstants.sessionStateEndTime);
     await p.remove(AppConstants.sessionStatePauseStartTime);
+    await p.remove(AppConstants.sessionStateIntention);
   }
 
   static Future<List<int>> loadRecentDurations() async {
@@ -203,11 +218,12 @@ class PersistenceService {
     final p = await prefs;
     final json = p.getString(AppConstants.prefFixedHourPresets);
     if (json == null || json.isEmpty) return [60, 90, 120, 180];
-    return json
+    final parsed = json
         .split(',')
-        .map((s) => int.tryParse(s) ?? 60)
+        .map((s) => int.tryParse(s.trim()) ?? -1)
         .where((v) => v >= 1 && v <= 100800)
         .toList();
+    return parsed.isNotEmpty ? parsed : [60, 90, 120, 180];
   }
 
   static Future<void> saveFixedHourPresets(List<int> presets) async {

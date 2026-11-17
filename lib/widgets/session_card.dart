@@ -9,6 +9,8 @@ class SessionCard extends StatefulWidget {
   final int durationSeconds;
   final bool completed;
   final String? notes;
+  final String? intention;
+  final int? rating;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
@@ -20,6 +22,8 @@ class SessionCard extends StatefulWidget {
     required this.durationSeconds,
     this.completed = true,
     this.notes,
+    this.intention,
+    this.rating,
     this.onTap,
     this.onDelete,
     this.onEdit,
@@ -50,12 +54,12 @@ class _SessionCardState extends State<SessionCard> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: _getTimeColor(timeCategory).withAlpha(30),
+                  color: _getTimeColor(context, timeCategory).withAlpha(30),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   _getTimeIcon(timeCategory),
-                  color: _getTimeColor(timeCategory),
+                  color: _getTimeColor(context, timeCategory),
                   size: 24,
                 ),
               ),
@@ -96,8 +100,48 @@ class _SessionCardState extends State<SessionCard> {
                               ),
                             ),
                           ),
+                        if (widget.rating != null && widget.rating! > 0)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(5, (i) {
+                              return Icon(
+                                i < widget.rating!
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 14,
+                                color: i < widget.rating!
+                                    ? const Color(0xFFE6A100)
+                                    : theme.colorScheme.onSurface.withAlpha(70),
+                              );
+                            }),
+                          ),
                       ],
                     ),
+                    if (widget.intention != null && widget.intention!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.spa_outlined,
+                            size: 14,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              widget.intention!,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurface.withAlpha(200),
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (widget.notes != null && widget.notes!.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Row(
@@ -142,7 +186,9 @@ class _SessionCardState extends State<SessionCard> {
                                                 .translate('history.showMore'),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                              color: AppColors.primary,
+                                              color: theme.brightness == Brightness.dark
+                                                  ? AppColors.primaryDark
+                                                  : AppColors.primary,
                                               fontWeight: FontWeight.w600,
                                               fontSize: 11,
                                             ),
@@ -204,7 +250,8 @@ class _SessionCardState extends State<SessionCard> {
     }
   }
 
-  Color _getTimeColor(String category) {
+  Color _getTimeColor(BuildContext context, String category) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (category) {
       case 'Morning':
         return const Color(0xFFFFB347);
@@ -213,9 +260,9 @@ class _SessionCardState extends State<SessionCard> {
       case 'Evening':
         return const Color(0xFF9B59B6);
       case 'Night':
-        return const Color(0xFF2C3E50);
+        return isDark ? AppColors.secondaryDark : const Color(0xFF2C3E50);
       default:
-        return AppColors.primary;
+        return isDark ? AppColors.primaryDark : AppColors.primary;
     }
   }
 }

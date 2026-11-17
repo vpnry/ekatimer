@@ -41,7 +41,10 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
   late int _durationMinutes;
   late int _durationSeconds;
   late String _notes;
+  late String _intention;
+  int? _rating;
   late TextEditingController _notesController;
+  late TextEditingController _intentionController;
 
   late FixedExtentScrollController _startHourCtrl;
   late FixedExtentScrollController _startMinuteCtrl;
@@ -77,6 +80,12 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
     _notesController.addListener(() {
       _notes = _notesController.text;
     });
+    _intention = session.intention ?? '';
+    _intentionController = TextEditingController(text: _intention);
+    _intentionController.addListener(() {
+      _intention = _intentionController.text;
+    });
+    _rating = session.rating;
 
     _startHourCtrl = FixedExtentScrollController(initialItem: _startHour);
     _startMinuteCtrl = FixedExtentScrollController(initialItem: _startMinute);
@@ -86,18 +95,22 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
     _durationSecondCtrl = FixedExtentScrollController(initialItem: _durationSeconds);
 
     // Pre-fetch the oldest session timestamp for the date picker min date.
-    DatabaseService.getOldestSessionTimestamp().then((timestamp) {
-      if (timestamp != null && mounted) {
-        setState(() {
-          _pickerFirstDate = DateTime.fromMillisecondsSinceEpoch(timestamp);
-        });
-      }
-    });
+    DatabaseService.getOldestSessionTimestamp()
+        .then((timestamp) {
+          if (timestamp != null && mounted) {
+            final dt = DateTime.fromMillisecondsSinceEpoch(timestamp);
+            setState(() {
+              _pickerFirstDate = DateTime(dt.year, dt.month, dt.day);
+            });
+          }
+        })
+        .catchError((_) {});
   }
 
   @override
   void dispose() {
     _notesController.dispose();
+    _intentionController.dispose();
     _startHourCtrl.dispose();
     _startMinuteCtrl.dispose();
     _startSecondCtrl.dispose();
@@ -134,7 +147,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: isDark ? Colors.white.withAlpha(60) : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -228,7 +241,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w300,
                       letterSpacing: 2,
-                      color: AppColors.primary,
+                      color: isDark ? AppColors.primaryDark : AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -236,12 +249,26 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
                     '${_selectedDate.year}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.day.toString().padLeft(2, '0')}  '
                     '${_startHour.toString().padLeft(2, '0')}:${_startMinute.toString().padLeft(2, '0')}:${_startSecond.toString().padLeft(2, '0')}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondaryLight,
+                      color: isDark
+                          ? AppColors.onSurfaceVariantDark
+                          : AppColors.textSecondaryLight,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+
+            // ── Intention ──
+            _buildSectionLabel(context, t.translate('editSession.intention')),
+            const SizedBox(height: 8),
+            _buildIntentionField(context),
+            const SizedBox(height: 20),
+
+            // ── Rating ──
+            _buildSectionLabel(context, t.translate('editSession.rating')),
+            const SizedBox(height: 8),
+            _buildRatingPicker(context),
             const SizedBox(height: 20),
 
             // ── Notes ──
@@ -276,6 +303,103 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
     );
   }
 
+  Widget _buildIntentionField(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = TranslationService.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withAlpha(10) : Colors.black.withAlpha(5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Colors.white.withAlpha(20) : Colors.black.withAlpha(12),
+        ),
+      ),
+      child: TextField(
+        controller: _intentionController,
+        maxLines: 2,
+        minLines: 1,
+        maxLength: 120,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          hintText: t.translate('editSession.intentionHint'),
+          counterText: '',
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          prefixIcon: Icon(
+            Icons.spa_outlined,
+            size: 20,
+            color: isDark ? AppColors.primaryDark : AppColors.primary,
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          hintStyle: TextStyle(
+            color: isDark ? Colors.white.withAlpha(80) : Colors.black.withAlpha(80),
+          ),
+        ),
+        style: const TextStyle(fontSize: 15),
+      ),
+    );
+  }
+
+  Widget _buildRatingPicker(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = TranslationService.of(context);
+    final starActiveColor = const Color(0xFFE6A100);
+    final starInactiveColor =
+        isDark ? Colors.white.withAlpha(90) : Colors.black.withAlpha(70);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withAlpha(10) : Colors.black.withAlpha(5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Colors.white.withAlpha(20) : Colors.black.withAlpha(12),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int star = 1; star <= 5; star++)
+                    IconButton(
+                      onPressed: () {
+                        setState(() {
+                          _rating = _rating == star ? null : star;
+                        });
+                      },
+                      icon: Icon(
+                        (_rating ?? 0) >= star
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 30,
+                        color: (_rating ?? 0) >= star
+                            ? starActiveColor
+                            : starInactiveColor,
+                      ),
+                      tooltip: '$star',
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (_rating != null)
+            TextButton(
+              onPressed: () => setState(() => _rating = null),
+              child: Text(t.translate('editSession.clearRating')),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNotesField(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = TranslationService.of(context);
@@ -293,7 +417,10 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
           hintText: t.translate('editSession.notesHint'),
+          filled: false,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           hintStyle: TextStyle(
             color: isDark ? Colors.white.withAlpha(60) : Colors.black.withAlpha(60),
@@ -309,7 +436,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
       text,
       style: Theme.of(context).textTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w600,
-        color: AppColors.primary,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -321,6 +448,9 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
     required VoidCallback onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isDark ? AppColors.primaryDark : AppColors.primary;
+    final secondaryColor =
+        isDark ? AppColors.onSurfaceVariantDark : AppColors.textSecondaryLight;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
@@ -332,7 +462,9 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
           color: isDark ? Colors.white.withAlpha(10) : Colors.black.withAlpha(5),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isExpanded ? AppColors.primary.withAlpha(80) : (isDark ? Colors.white.withAlpha(20) : Colors.black.withAlpha(12)),
+            color: isExpanded
+                ? primaryColor.withAlpha(110)
+                : (isDark ? Colors.white.withAlpha(20) : Colors.black.withAlpha(12)),
           ),
         ),
         child: Row(
@@ -340,7 +472,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
             Icon(
               Icons.access_time,
               size: 20,
-              color: AppColors.primary,
+              color: primaryColor,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -352,7 +484,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
             AnimatedRotation(
               turns: isExpanded ? 0.5 : 0.0,
               duration: const Duration(milliseconds: 200),
-              child: Icon(Icons.keyboard_arrow_down, color: AppColors.textSecondaryLight),
+              child: Icon(Icons.keyboard_arrow_down, color: secondaryColor),
             ),
           ],
         ),
@@ -377,6 +509,9 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
 
   Widget _buildDateTile(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isDark ? AppColors.primaryDark : AppColors.primary;
+    final secondaryColor =
+        isDark ? AppColors.onSurfaceVariantDark : AppColors.textSecondaryLight;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: _pickDate,
@@ -392,7 +527,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
         ),
         child: Row(
           children: [
-            Icon(Icons.calendar_today, size: 20, color: AppColors.primary),
+            Icon(Icons.calendar_today, size: 20, color: primaryColor),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -400,7 +535,7 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
                 style: const TextStyle(fontSize: 16),
               ),
             ),
-            Icon(Icons.chevron_right, color: AppColors.textSecondaryLight),
+            Icon(Icons.chevron_right, color: secondaryColor),
           ],
         ),
       ),
@@ -462,15 +597,28 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
   }
 
   Future<void> _pickDate() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final now = DateTime.now();
+    final lastDate = DateTime(now.year, now.month, now.day);
+    var firstDate = _pickerFirstDate ?? DateTime(2000);
+    if (firstDate.isAfter(lastDate)) {
+      firstDate = lastDate;
+    }
+    var initial = _selectedDate;
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    if (initial.isAfter(lastDate)) initial = lastDate;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: _pickerFirstDate ?? DateTime(2000),
-      lastDate: DateTime.now(),
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
       builder: (ctx, child) {
         return Theme(
           data: Theme.of(ctx).copyWith(
-            colorScheme: ColorScheme.light(primary: AppColors.primary),
+            colorScheme: isDark
+                ? const ColorScheme.dark(primary: AppColors.primaryDark)
+                : const ColorScheme.light(primary: AppColors.primary),
           ),
           child: child!,
         );
@@ -505,12 +653,19 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
     );
 
     final newEndTime = newStartTime.add(Duration(seconds: totalDurationSeconds));
+    final trimmedNotes = _notes.trim();
+    final trimmedIntention = _intention.trim();
 
     final updated = widget.session.copyWith(
       startTime: newStartTime,
       endTime: newEndTime,
       durationSeconds: totalDurationSeconds,
-      notes: _notes.trim().isNotEmpty ? _notes.trim() : null,
+      notes: trimmedNotes.isNotEmpty ? trimmedNotes : null,
+      clearNotes: trimmedNotes.isEmpty,
+      intention: trimmedIntention.isNotEmpty ? trimmedIntention : null,
+      clearIntention: trimmedIntention.isEmpty,
+      rating: _rating,
+      clearRating: _rating == null,
     );
 
     Navigator.of(context).pop(updated);

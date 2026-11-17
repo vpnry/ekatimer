@@ -1,0 +1,1390 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ekatimer/models/meditation_session.dart';
+import 'package:ekatimer/models/timer_mode.dart';
+import 'package:ekatimer/providers/session_provider.dart';
+import 'package:ekatimer/providers/settings_provider.dart';
+import 'package:ekatimer/providers/timer_provider.dart';
+import 'package:ekatimer/screens/alarm_help_screen.dart';
+import 'package:ekatimer/screens/complete_screen.dart';
+import 'package:ekatimer/screens/home_screen.dart';
+import 'package:ekatimer/screens/meditation_screen.dart';
+import 'package:ekatimer/screens/settings_screen.dart';
+import 'package:ekatimer/screens/stats_screen.dart';
+import 'package:ekatimer/services/translation_service.dart';
+import 'package:ekatimer/theme/app_theme.dart';
+import 'package:ekatimer/theme/colors.dart';
+import 'package:ekatimer/widgets/edit_fixed_presets_dialog.dart';
+import 'package:ekatimer/widgets/edit_session_dialog.dart';
+import 'package:ekatimer/widgets/session_card.dart';
+
+class FakeSessionProvider extends SessionProvider {
+  final List<MeditationSession> _items;
+  MeditationSession? lastUpdated;
+  String? lastDeletedId;
+
+  FakeSessionProvider([List<MeditationSession>? initial])
+      : _items = List<MeditationSession>.from(initial ?? []);
+
+  @override
+  List<MeditationSession> get sessions => _items;
+
+  @override
+  bool get isLoading => false;
+
+  @override
+  int get totalSessions => _items.length;
+
+  @override
+  int get totalDurationSeconds =>
+      _items.fold(0, (sum, s) => sum + s.durationSeconds);
+
+  @override
+  double get averageDurationSeconds =>
+      _items.isEmpty ? 0.0 : totalDurationSeconds / _items.length;
+
+  @override
+  Future<void> loadSessions() async {
+    notifyListeners();
+  }
+
+  @override
+  Future<int?> getOldestSessionTimestamp() async {
+    if (_items.isEmpty) return null;
+    int minMs = _items.first.startTime.millisecondsSinceEpoch;
+    for (final s in _items) {
+      final ms = s.startTime.millisecondsSinceEpoch;
+      if (ms < minMs) minMs = ms;
+    }
+    return minMs;
+  }
+
+  @override
+  Future<void> updateSession(MeditationSession session) async {
+    lastUpdated = session;
+    final idx = _items.indexWhere((s) => s.id == session.id);
+    if (idx != -1) {
+      _items[idx] = session;
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteSession(String id) async {
+    lastDeletedId = id;
+    _items.removeWhere((s) => s.id == id);
+    notifyListeners();
+  }
+
+  @override
+  Future<List<WeeklyDataPoint>> getWeeklyData({int weeks = 8}) async => [
+        WeeklyDataPoint(label: 'W1', durationSeconds: 600),
+      ];
+
+  @override
+  Future<List<MonthlyDataPoint>> getMonthlyData({int months = 12}) async => [
+        MonthlyDataPoint(label: 'Nov', durationSeconds: 600),
+      ];
+
+  @override
+  Future<List<YearlyDataPoint>> getYearlyData() async => [
+        YearlyDataPoint(label: '2026', durationSeconds: 600),
+      ];
+}
+
+Future<Widget> _wrapApp({
+  required Widget child,
+  required Map<String, Map<String, String>> translations,
+  SettingsProvider? settingsProvider,
+  SessionProvider? sessionProvider,
+  TimerProvider? timerProvider,
+  ThemeMode themeMode = ThemeMode.light,
+  String locale = 'en',
+}) async {
+  final settings = settingsProvider ?? SettingsProvider();
+  final sessions = sessionProvider ?? FakeSessionProvider();
+  final timer = timerProvider ?? TimerProvider();
+
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+      ChangeNotifierProvider<SessionProvider>.value(value: sessions),
+      ChangeNotifierProvider<TimerProvider>.value(value: timer),
+    ],
+    child: TranslationService(
+      translations: translations,
+      locale: locale,
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        home: child,
+      ),
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Map<String, Map<String, String>> translations;
+
+  setUpAll(() async {
+    translations = await TranslationService.loadTranslations();
+    await rootBundle.loadString('assets/quotes/quotes.json');
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('HomeScreen Presets, Granular Picker & Intention', () {
+    testWidgets('Presets have larger high-contrast text in dark mode', (tester) async {
+      final settings = SettingsProvider();
+      await settings.setThemeMode('dark');
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+          settingsProvider: settings,
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default selected is 15 (first recent duration); unselected preset "2h" has high-contrast bright text
+      final text2h = tester.widget<Text>(find.text('2h').first);
+      expect(text2h.style?.fontSize, greaterThanOrEqualTo(16));
+      expect(text2h.style?.color, isNot(equals(AppColors.textSecondaryLight)));
+      expect(text2h.style!.color!.computeLuminance(), greaterThan(0.7));
+
+      // Tap "1h" preset to select it; selected preset uses dark foreground on bright primaryDark background
+      await tester.tap(find.text('1h').first);
+      await tester.pumpAndSettle();
+
+      final text1h = tester.widget<Text>(find.text('1h').first);
+      expect(text1h.style?.fontSize, greaterThanOrEqualTo(16));
+      expect(text1h.style?.color, equals(AppColors.onPrimaryDark));
+    });
+
+    testWidgets('User can add a new preset via prominent Add button', (tester) async {
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final addButton = find.byKey(const ValueKey('home_add_preset_button'));
+      expect(addButton, findsOneWidget);
+      final addRect = tester.getRect(addButton);
+      expect(addRect.height, greaterThanOrEqualTo(46));
+      expect(addRect.width, greaterThanOrEqualTo(140));
+
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+
+      // AddPresetDialog has Hours and Minutes fields inside AlertDialog
+      final dialogFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(dialogFields.at(0), '0');
+      await tester.enterText(dialogFields.at(1), '25');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('25 m'), findsWidgets);
+    });
+
+    testWidgets('EditFixedPresetsDialog allows adding and removing presets', (tester) async {
+      List<int>? savedResult;
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          translations: translations,
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  savedResult = await showDialog<List<int>>(
+                    context: context,
+                    builder: (_) => const EditFixedPresetsDialog(
+                      currentOptions: [60, 90, 120, 180],
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Add a 5th preset row
+      await tester.tap(find.text('Add Preset'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNWidgets(5));
+
+      // Delete the 2nd row
+      await tester.tap(find.byIcon(Icons.delete_outline_rounded).at(1));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNWidgets(4));
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedResult, [60, 120, 180, 45]);
+    });
+
+    testWidgets('Slider is completely removed in Timed mode and presets/recent select durations', (tester) async {
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No linear slider, wheel picker, or granular scrubber bar
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byType(ListWheelScrollView), findsNothing);
+      expect(find.byKey(const ValueKey('granular_duration_bar')), findsNothing);
+      expect(find.byKey(const ValueKey('granular_duration_scrubber')), findsNothing);
+      expect(find.byIcon(Icons.dialpad_rounded), findsNothing);
+      expect(find.text('-5'), findsNothing);
+      expect(find.text('-1'), findsNothing);
+      expect(find.text('+1'), findsNothing);
+      expect(find.text('+5'), findsNothing);
+
+      // Selecting a preset or recent chip updates the Play button duration
+      await tester.tap(find.text('2h').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('2h'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('30 m').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('30 m'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Optional session name field sits under Play button with centered label', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('What are you sitting for? (optional)'), findsNothing);
+      expect(find.text('Meditation session task / name:'), findsNothing);
+      final labelFinder = find.byKey(const ValueKey('home_intention_label'));
+      final fieldFinder = find.byKey(const ValueKey('home_intention_field'));
+      final playFinder = find.byKey(const ValueKey('home_start_button'));
+      expect(labelFinder, findsOneWidget);
+      expect(fieldFinder, findsOneWidget);
+      expect(playFinder, findsOneWidget);
+      expect(find.text('Give this meditation session a name'), findsOneWidget);
+      expect(find.text('Optional'), findsOneWidget);
+
+      final labelWidget = tester.widget<Text>(labelFinder);
+      expect(labelWidget.textAlign, TextAlign.center);
+
+      // Verify field and its centered label sit strictly below the Play button
+      final playRect = tester.getRect(playFinder);
+      final labelRect = tester.getRect(labelFinder);
+      final fieldRect = tester.getRect(fieldFinder);
+      expect(labelRect.top, greaterThanOrEqualTo(playRect.bottom + 12));
+      expect((labelRect.center.dx - 390 / 2).abs(), lessThanOrEqualTo(4.0));
+      expect(fieldRect.top, greaterThan(labelRect.bottom));
+      expect(fieldRect.height, greaterThanOrEqualTo(44));
+
+      await tester.enterText(fieldFinder, 'Breath & equanimity');
+      await tester.pump();
+      expect(find.text('Breath & equanimity'), findsOneWidget);
+
+      // Clear button clears the entered session name
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(find.text('Breath & equanimity'), findsNothing);
+    });
+
+    testWidgets('HomeScreen layout keeps comfortable spacing and bigger Add button with 7 presets in dark mode', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues({
+        'fixed_hour_presets': '60,90,120,180,722,1403,1104',
+        'recent_durations': '1403,600,15,30',
+      });
+
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.setThemeMode('dark');
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+          settingsProvider: settings,
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final editBtnRect = tester.getRect(
+        find.byKey(const ValueKey('home_edit_presets_btn')),
+      );
+      final presetsWrapRect = tester.getRect(
+        find.byKey(const ValueKey('home_presets_wrap')),
+      );
+      final addBtnRect = tester.getRect(
+        find.byKey(const ValueKey('home_add_preset_button')),
+      );
+      final recentWrapRect = tester.getRect(
+        find.byKey(const ValueKey('home_recent_wrap')),
+      );
+      final playRect = tester.getRect(
+        find.byKey(const ValueKey('home_start_button')),
+      );
+      final labelRect = tester.getRect(
+        find.byKey(const ValueKey('home_intention_label')),
+      );
+      final fieldRect = tester.getRect(
+        find.byKey(const ValueKey('home_intention_field')),
+      );
+
+      // Vertical hierarchy & generous separation between sections
+      expect(editBtnRect.height, greaterThanOrEqualTo(30));
+      expect(presetsWrapRect.top - editBtnRect.bottom, greaterThanOrEqualTo(8));
+      expect(addBtnRect.top - presetsWrapRect.bottom, greaterThanOrEqualTo(8));
+      expect(addBtnRect.height, greaterThanOrEqualTo(46));
+      expect(addBtnRect.width, greaterThanOrEqualTo(140));
+      expect(find.text('Recent'), findsOneWidget);
+      expect(recentWrapRect.top - addBtnRect.bottom, greaterThanOrEqualTo(20));
+      expect(playRect.top - recentWrapRect.bottom, greaterThanOrEqualTo(12));
+      expect(labelRect.top - playRect.bottom, greaterThanOrEqualTo(12));
+      expect(fieldRect.bottom, lessThanOrEqualTo(844 - 34));
+
+      // Preset chips have >=42px tap height and >=10px spacing between neighbors
+      final preset1hRect = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_presets_wrap')),
+          matching: find.ancestor(
+            of: find.text('1h'),
+            matching: find.byType(InkWell),
+          ),
+        ),
+      );
+      final preset1h30Rect = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_presets_wrap')),
+          matching: find.ancestor(
+            of: find.text('1h 30m'),
+            matching: find.byType(InkWell),
+          ),
+        ),
+      );
+      expect(preset1hRect.height, greaterThanOrEqualTo(42));
+      expect(preset1h30Rect.left - preset1hRect.right, greaterThanOrEqualTo(10));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Custom presets > 600m (e.g. 23h 23m) can be selected without clamping to 10h', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'fixed_hour_presets': '60,90,1403',
+        'recent_durations': '1403,600,15,30',
+      });
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('23h 23m').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('23h 23m'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('HomeScreen handles soft keyboard open when editing session task/name without overflow', (tester) async {
+      addTearDown(tester.view.reset);
+      for (final size in [const Size(390, 844), const Size(320, 568)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+
+        await tester.pumpWidget(
+          await _wrapApp(
+            child: MeditationHomeScreen(key: UniqueKey()),
+            translations: translations,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fieldFinder = find.byKey(const ValueKey('home_intention_field'));
+        await tester.ensureVisible(fieldFinder);
+        await tester.enterText(fieldFinder, 'Evening metta');
+        await tester.pumpAndSettle();
+
+        expect(find.text('Evening metta'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  });
+
+  group('StatsScreen Sessions Range Bug & Calendar Mode', () {
+    testWidgets('Shows empty-range message instead of "No sessions yet" when older sessions exist', (tester) async {
+      final oldDate = DateTime.now().subtract(const Duration(days: 15));
+      final oldSession = MeditationSession(
+        id: 'old-session-1',
+        startTime: DateTime(oldDate.year, oldDate.month, oldDate.day, 7, 0),
+        endTime: DateTime(oldDate.year, oldDate.month, oldDate.day, 8, 0),
+        durationSeconds: 3600,
+        completed: true,
+        intention: 'Morning mindfulness',
+        rating: 5,
+      );
+      final fakeProvider = FakeSessionProvider([oldSession]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: fakeProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+
+      // Must NOT falsely say "No sessions yet"
+      expect(find.text('No sessions yet'), findsNothing);
+      // Must explain range is empty and provide Show All button + action bar
+      expect(find.text('No sessions in this date range'), findsOneWidget);
+      expect(find.text('Show All Sessions'), findsOneWidget);
+
+      // Tapping Show All Sessions reveals the 15-day-old session with intention
+      await tester.tap(find.text('Show All Sessions'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning mindfulness'), findsOneWidget);
+      expect(find.byType(SessionCard), findsOneWidget);
+    });
+
+    testWidgets('Shows "No sessions yet" only when DB truly has zero sessions', (tester) async {
+      final emptyProvider = FakeSessionProvider([]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: emptyProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No sessions yet'), findsOneWidget);
+    });
+
+    testWidgets('Sessions tab supports Copy as CSV, Copy as Text, and Export CSV button without overflow', (tester) async {
+      String? copiedText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final now = DateTime.now();
+      final s1 = MeditationSession(
+        id: 'csv-export-1',
+        startTime: DateTime(now.year, now.month, now.day, 7, 0),
+        endTime: DateTime(now.year, now.month, now.day, 7, 30),
+        durationSeconds: 1800,
+        targetDurationSeconds: 1800,
+        completed: true,
+        intention: 'Too la so',
+        rating: 5,
+        notes: 'Good night',
+      );
+      final provider = FakeSessionProvider([s1]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('stats_export_csv_btn')), findsOneWidget);
+      expect(find.text('Export CSV'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stats_copy_menu_btn')), findsOneWidget);
+
+      // Copy as CSV
+      await tester.tap(find.byKey(const ValueKey('stats_copy_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy as CSV'));
+      await tester.pumpAndSettle();
+
+      expect(copiedText, isNotNull);
+      expect(
+        copiedText,
+        startsWith(
+          'startTime,endTime,durationSeconds,targetDurationSeconds,timerMode,completed,notes,intention,rating',
+        ),
+      );
+      expect(copiedText, isNot(contains('csv-export-1')));
+      expect(copiedText, contains('1800'));
+      expect(copiedText, contains('Good night'));
+      expect(copiedText, contains('Too la so'));
+      expect(copiedText, contains(',5'));
+      expect(find.text('CSV copied to clipboard'), findsOneWidget);
+
+      // Copy as Text still works
+      await tester.tap(find.byKey(const ValueKey('stats_copy_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy as Text'));
+      await tester.pumpAndSettle();
+      expect(copiedText, contains('[★5/5]'));
+      expect(copiedText, contains('(Too la so)'));
+
+      // Narrow 320px + 1.8x font scale wraps action bar with zero overflow
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const StatsScreen(),
+            translations: translations,
+            sessionProvider: provider,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sessions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Export CSV'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Calendar mode renders month grid and shows sessions for tapped day', (tester) async {
+      final now = DateTime.now();
+      final dayInCurrentMonth = now.day > 1 ? 1 : now.day;
+      final session = MeditationSession(
+        id: 'cal-1',
+        startTime: DateTime(now.year, now.month, dayInCurrentMonth, 8, 0),
+        durationSeconds: 2700, // 45m
+        completed: true,
+        intention: 'Calm abiding',
+        rating: 4,
+      );
+      final provider = FakeSessionProvider([session]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+
+      // Weekday header Mon..Sun should render
+      expect(find.text('Mon'), findsOneWidget);
+      expect(find.text('Sun'), findsOneWidget);
+      // Cell shows 45m duration badge (also in month total summary)
+      expect(find.text('45m'), findsNWidgets(2));
+
+      // Tap day cell and check session card appears below calendar
+      await tester.tap(
+        find.byKey(
+          ValueKey('calendar_day_${now.year}_${now.month}_$dayInCurrentMonth'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Calm abiding'));
+      expect(find.text('Calm abiding'), findsOneWidget);
+      expect(find.byType(SessionCard), findsOneWidget);
+    });
+
+    testWidgets('Calendar mode navigates to previous month and jumps back to Today', (tester) async {
+      final now = DateTime.now();
+      final prevMonth = DateTime(now.year, now.month - 1, 10, 9, 0);
+      final prevSession = MeditationSession(
+        id: 'cal-prev',
+        startTime: prevMonth,
+        durationSeconds: 3600,
+        completed: true,
+        intention: 'Previous month sit',
+      );
+      final provider = FakeSessionProvider([prevSession]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+
+      // Current month has 0 sessions; navigate to previous month
+      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(
+          ValueKey('calendar_day_${prevMonth.year}_${prevMonth.month}_10'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Previous month sit'));
+      expect(find.text('Previous month sit'), findsOneWidget);
+
+      // Jump back to current month with Today button
+      await tester.ensureVisible(find.text('Today'));
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('No sessions on this day'), findsOneWidget);
+    });
+  });
+
+  group('AlarmHelpScreen', () {
+    testWidgets('AlarmHelpScreen renders cleanly in dark mode', (tester) async {
+      final settings = SettingsProvider();
+      await settings.setThemeMode('dark');
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const AlarmHelpScreen(),
+          translations: translations,
+          settingsProvider: settings,
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alarm Troubleshooting'), findsOneWidget);
+      expect(find.text('Check Volume & Do Not Disturb'), findsOneWidget);
+    });
+  });
+
+  group('CompleteScreen Rating & EditSessionDialog', () {
+    testWidgets('CompleteScreen displays intention and saves/clears star rating', (tester) async {
+      final session = MeditationSession(
+        id: 'comp-1',
+        startTime: DateTime.now().subtract(const Duration(minutes: 30)),
+        durationSeconds: 1800,
+        completed: true,
+        intention: 'Gratitude',
+      );
+      final provider = FakeSessionProvider([session]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const CompleteScreen(
+            durationSeconds: 1800,
+            isTimedOut: true,
+            sessionId: 'comp-1',
+          ),
+          translations: translations,
+          sessionProvider: provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gratitude'), findsOneWidget);
+      expect(find.text('Rate this session (optional)'), findsOneWidget);
+
+      // Tap 4th star
+      final fourthStar = find.byIcon(Icons.star_border_rounded).at(3);
+      await tester.ensureVisible(fourthStar);
+      await tester.tap(fourthStar);
+      await tester.pumpAndSettle();
+
+      expect(provider.lastUpdated?.rating, 4);
+      expect(find.text('Rated 4/5'), findsOneWidget);
+
+      // Tap 4th star again to clear rating
+      final filledFourthStar = find.byIcon(Icons.star_rounded).at(3);
+      await tester.tap(filledFourthStar);
+      await tester.pumpAndSettle();
+
+      expect(provider.lastUpdated?.rating, isNull);
+      expect(find.text('Rate this session (optional)'), findsOneWidget);
+    });
+
+    testWidgets('EditSessionDialog edits and clears intention, rating, and notes', (tester) async {
+      final session = MeditationSession(
+        id: 'edit-1',
+        startTime: DateTime(2026, 11, 10, 7, 0),
+        durationSeconds: 1800,
+        intention: 'Old intention',
+        rating: 3,
+        notes: 'Old note',
+      );
+      MeditationSession? result;
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          translations: translations,
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  result = await showEditSessionDialog(context, session);
+                },
+                child: const Text('Edit'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session Task / Name'), findsOneWidget);
+      expect(
+        find.text('Meditation session task / name (optional)'),
+        findsOneWidget,
+      );
+
+      // Clear intention, notes, and rating
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Old intention'),
+        '',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Old note'),
+        '',
+      );
+      await tester.ensureVisible(find.text('Clear'));
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result!.intention, isNull);
+      expect(result!.rating, isNull);
+      expect(result!.notes, isNull);
+    });
+  });
+
+  group('Regression tests for edge cases & layout', () {
+    testWidgets('AddPresetDialog validates empty/zero duration and saves valid entry', (tester) async {
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('home_add_preset_button')));
+      await tester.pumpAndSettle();
+
+      // Saving empty fields shows fillAll error
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please fill in all fields.'), findsOneWidget);
+
+      // Entering 0h 0m shows invalidRange error
+      final dialogFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(dialogFields.at(0), '0');
+      await tester.enterText(dialogFields.at(1), '0');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Each value must be a number between 1 and 100800.'), findsOneWidget);
+
+      // Valid duration saves via Done and creates preset chip
+      await tester.enterText(dialogFields.at(0), '1');
+      await tester.enterText(dialogFields.at(1), '23');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('1h 23m'), findsWidgets);
+    });
+
+    testWidgets('EditFixedPresetsDialog deduplicates presets and handles focused deletion', (tester) async {
+      List<int>? savedResult;
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          translations: translations,
+          child: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  savedResult = await showDialog<List<int>>(
+                    context: context,
+                    builder: (_) => const EditFixedPresetsDialog(
+                      currentOptions: [60, 90, 120, 180],
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Enter duplicate 60 into 2nd row while focused, then delete 2nd row
+      await tester.tap(find.byType(TextField).at(1));
+      await tester.enterText(find.byType(TextField).at(1), '60');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.delete_outline_rounded).at(1));
+      await tester.pumpAndSettle();
+
+      // Add two rows: first gets 45, second gets 25 (no duplicate 45)
+      await tester.tap(find.text('Add Preset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Preset'));
+      await tester.pumpAndSettle();
+
+      // Also change the last row to duplicate 60 and save -> deduplicated
+      await tester.enterText(find.byType(TextField).last, '60');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedResult, [60, 120, 180, 45]);
+    });
+
+    testWidgets('StatsScreen date picker does not crash when oldest session is today', (tester) async {
+      final now = DateTime.now();
+      final todaySession = MeditationSession(
+        id: 'today-1',
+        startTime: DateTime(now.year, now.month, now.day, 8, 0),
+        durationSeconds: 1800,
+      );
+      final provider = FakeSessionProvider([todaySession]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+
+      // Tapping From date chip (default 6 days ago < today oldestDate) must clamp safely
+      await tester.tap(find.textContaining('From: '));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('StatsScreen Calendar renders without overflow under 1.8x font scale', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final now = DateTime.now();
+      final session = MeditationSession(
+        id: 'scale-1',
+        startTime: DateTime(now.year, now.month, now.day, 7, 0),
+        durationSeconds: 3600,
+      );
+      final provider = FakeSessionProvider([session]);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 640),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const StatsScreen(),
+            translations: translations,
+            sessionProvider: provider,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Calendar'));
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('CompleteScreen and EditSessionDialog fit 320px narrow screen with no overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final session = MeditationSession(
+        id: 'narrow-1',
+        startTime: DateTime(2026, 11, 10, 7, 0),
+        durationSeconds: 1800,
+        completed: false,
+        intention: 'Peace',
+        rating: 4,
+      );
+      final provider = FakeSessionProvider([session]);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const CompleteScreen(
+            durationSeconds: 1800,
+            isTimedOut: false,
+            sessionId: 'narrow-1',
+          ),
+          translations: translations,
+          sessionProvider: provider,
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Session Ended Early'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Open EditSessionDialog with rating set (Clear button visible) on 320px screen
+      await tester.ensureVisible(find.text('Edit Session Record'));
+      await tester.tap(find.text('Edit Session Record'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clear'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MeditationScreen displays sessionIntention badge', (tester) async {
+      final timer = TimerProvider();
+      addTearDown(timer.dispose);
+      timer.configure(
+        mode: TimerMode.timed,
+        durationMinutes: 15,
+        intention: 'Equanimity',
+      );
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationScreen(),
+          translations: translations,
+          timerProvider: timer,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Equanimity'), findsOneWidget);
+    });
+
+    testWidgets('HomeScreen keeps Play button fully visible without scrolling on compact and standard phones', (tester) async {
+      addTearDown(tester.view.reset);
+      final viewports = <({Size size, FakeViewPadding padding, double textScale})>[
+        (size: const Size(320, 568), padding: const FakeViewPadding(top: 20, bottom: 0), textScale: 1.0),
+        (size: const Size(360, 640), padding: const FakeViewPadding(top: 24, bottom: 24), textScale: 1.0),
+        (size: const Size(360, 640), padding: const FakeViewPadding(top: 24, bottom: 24), textScale: 1.3),
+        (size: const Size(375, 667), padding: const FakeViewPadding(top: 20, bottom: 0), textScale: 1.0),
+        (size: const Size(390, 844), padding: const FakeViewPadding(top: 47, bottom: 34), textScale: 1.0),
+      ];
+
+      for (final vp in viewports) {
+        tester.view.physicalSize = vp.size;
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.padding = vp.padding;
+
+        await tester.pumpWidget(
+          await _wrapApp(
+            translations: translations,
+            child: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(vp.textScale),
+                ),
+                child: MeditationHomeScreen(key: UniqueKey()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final usableBottom = vp.size.height - vp.padding.bottom;
+        for (final modeLabel in ['Timed', 'End At', 'Unlimited']) {
+          await tester.tap(find.text(modeLabel));
+          await tester.pumpAndSettle();
+
+          final playIconRect = tester.getRect(find.byIcon(Icons.play_arrow_rounded));
+          expect(playIconRect.top, greaterThanOrEqualTo(vp.padding.top));
+          expect(
+            playIconRect.bottom,
+            lessThanOrEqualTo(usableBottom),
+            reason: 'Play icon clipped on ${vp.size} (${vp.textScale}x) in $modeLabel mode',
+          );
+
+          final startButtonMaterial = find.ancestor(
+            of: find.byIcon(Icons.play_arrow_rounded),
+            matching: find.byType(Material),
+          ).first;
+          final buttonRect = tester.getRect(startButtonMaterial);
+          expect(
+            buttonRect.bottom,
+            lessThanOrEqualTo(usableBottom),
+            reason: 'Start button circle clipped below SafeArea on ${vp.size} (${vp.textScale}x) in $modeLabel mode',
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
+    });
+
+    testWidgets('HomeScreen fits 320px narrow screen and 1.8x font scale with zero overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const MeditationHomeScreen(),
+            translations: translations,
+            themeMode: ThemeMode.dark,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('home_add_preset_button')), findsOneWidget);
+      await tester.ensureVisible(find.byIcon(Icons.play_arrow_rounded));
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('home_intention_field')));
+      expect(find.byKey(const ValueKey('home_intention_label')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_intention_field')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('HomeScreen displays localized labels for recent and session name (vi)', (tester) async {
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+          locale: 'vi',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gần đây'), findsOneWidget);
+      expect(find.text('Đặt tên cho phiên thiền này'), findsOneWidget);
+      expect(find.text('Tuỳ chọn'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Optional Quotes Setting & CompleteScreen', () {
+    setUp(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        (call) async => null,
+      );
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        null,
+      );
+    });
+
+    testWidgets('CompleteScreen shows quote when enabled and hides it when disabled', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'user_quotes': '["Custom mindfulness quote"]',
+      });
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.loadSettings();
+      expect(settings.showQuotes, isTrue);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const CompleteScreen(
+            durationSeconds: 1800,
+            isTimedOut: true,
+          ),
+          translations: translations,
+          settingsProvider: settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('complete_quote_card')), findsOneWidget);
+      expect(find.byIcon(Icons.format_quote_rounded), findsOneWidget);
+      expect(find.text('Custom mindfulness quote'), findsOneWidget);
+
+      // Disable quotes -> quote card disappears immediately
+      await settings.setShowQuotes(false);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('complete_quote_card')), findsNothing);
+      expect(find.byIcon(Icons.format_quote_rounded), findsNothing);
+      expect(find.text('Custom mindfulness quote'), findsNothing);
+      expect(find.text('TipitakaPali.org'), findsNothing);
+    });
+
+    testWidgets('CompleteScreen starting with showQuotes=false skips quote and loads it if re-enabled', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'show_quotes': false,
+      });
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.loadSettings();
+      expect(settings.showQuotes, isFalse);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const CompleteScreen(
+            durationSeconds: 1200,
+            isTimedOut: true,
+          ),
+          translations: translations,
+          settingsProvider: settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('complete_quote_card')), findsNothing);
+      expect(find.byIcon(Icons.format_quote_rounded), findsNothing);
+      expect(find.text('TipitakaPali.org'), findsNothing);
+
+      // Re-enable quotes while mounted -> loads bundled quotes and renders card
+      await settings.setShowQuotes(true);
+      await tester.pump();
+      await tester.runAsync(() => rootBundle.loadString('assets/quotes/quotes.json'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('complete_quote_card')), findsOneWidget);
+      expect(find.byIcon(Icons.format_quote_rounded), findsOneWidget);
+      expect(find.textContaining('Dhammapada'), findsOneWidget);
+    });
+
+    testWidgets('SettingsScreen toggles Show Quotes, persists preference, and collapses quote tools', (tester) async {
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.loadSettings();
+      expect(settings.showQuotes, isTrue);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const SettingsScreen(),
+          translations: translations,
+          settingsProvider: settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final toggleFinder = find.byKey(const ValueKey('settings_show_quotes_switch'));
+      await tester.scrollUntilVisible(
+        toggleFinder,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Show Quotes'), findsOneWidget);
+      expect(
+        find.text('Display a quote when a session completes'),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(toggleFinder).value, isTrue);
+
+      // Quote import tools are visible when enabled
+      await tester.scrollUntilVisible(
+        find.text('Create Your Own Quotes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Import Quotes.json'), findsOneWidget);
+      expect(find.text('Clear Quotes.json'), findsOneWidget);
+
+      // Scroll back slightly and turn Show Quotes off
+      await tester.ensureVisible(toggleFinder);
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      expect(settings.showQuotes, isFalse);
+      expect(tester.widget<SwitchListTile>(toggleFinder).value, isFalse);
+      expect(find.text('Import Quotes.json'), findsNothing);
+      expect(find.text('Clear Quotes.json'), findsNothing);
+      expect(find.text('Create Your Own Quotes'), findsNothing);
+
+      final persisted = await SettingsProvider().alsoLoad();
+      addTearDown(persisted.dispose);
+      expect(persisted.showQuotes, isFalse);
+
+      // Turn Show Quotes back on -> quote tools reappear
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      expect(settings.showQuotes, isTrue);
+      expect(tester.widget<SwitchListTile>(toggleFinder).value, isTrue);
+      await tester.scrollUntilVisible(
+        find.text('Create Your Own Quotes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Import Quotes.json'), findsOneWidget);
+    });
+
+    testWidgets('SettingsScreen Show Quotes fits 320px width and 1.8x font scale in dark mode and localized locale', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.loadSettings();
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const SettingsScreen(),
+            translations: translations,
+            settingsProvider: settings,
+            themeMode: ThemeMode.dark,
+            locale: 'vi',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final toggleFinder = find.byKey(const ValueKey('settings_show_quotes_switch'));
+      await tester.scrollUntilVisible(
+        toggleFinder,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hiện trích dẫn'), findsOneWidget);
+      expect(
+        find.text('Hiển thị trích dẫn khi hoàn thành phiên'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+      expect(settings.showQuotes, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+extension on SettingsProvider {
+  Future<SettingsProvider> alsoLoad() async {
+    await loadSettings();
+    return this;
+  }
+}

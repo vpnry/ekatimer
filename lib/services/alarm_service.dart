@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:alarm/alarm.dart';
+import '../theme/colors.dart';
 
 class AlarmService {
   static const int _timedAlarmId = 1001;
@@ -37,22 +38,27 @@ class AlarmService {
     double volume = 0.8,
     String? assetAudioPath,
     bool vibrate = true,
+    String title = 'Meditation Complete',
+    String body = 'Your meditation session has ended.',
   }) async {
     try {
+      final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
       final alarmSettings = AlarmSettings(
         id: id,
         dateTime: dateTime,
         assetAudioPath: assetAudioPath,
         loopAudio: false,
         vibrate: vibrate,
-        warningNotificationOnKill: true,
+        warningNotificationOnKill: isIos,
         androidFullScreenIntent: true,
         androidStopAlarmOnTermination: false,
         allowAlarmOverlap: true,
         volumeSettings: VolumeSettings.fixed(volume: volume),
-        notificationSettings: const NotificationSettings(
-          title: 'Meditation Complete',
-          body: 'Your meditation session has ended.',
+        notificationSettings: NotificationSettings(
+          title: title,
+          body: body,
+          icon: 'ic_notification',
+          iconColor: AppColors.primary,
         ),
       );
       await Alarm.set(alarmSettings: alarmSettings);
@@ -75,6 +81,14 @@ class AlarmService {
     await cancelAlarm(_timedAlarmId);
     await cancelAlarm(_endAtAlarmId);
     await cancelAlarm(_unlimitedKeepAliveAlarmId);
+  }
+
+  Future<bool> isAnyAlarmRinging() async {
+    try {
+      return await Alarm.isRinging();
+    } catch (_) {
+      return false;
+    }
   }
 
   void dispose() {

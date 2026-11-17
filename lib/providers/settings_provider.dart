@@ -20,6 +20,7 @@ class SettingsProvider extends ChangeNotifier {
   int get sessionDelaySeconds => _settings.sessionDelaySeconds;
   bool get transparentWidget => _settings.transparentWidget;
   String get locale => _settings.locale;
+  bool get showQuotes => _settings.showQuotes;
 
   Future<void> loadSettings() async {
     _settings = await PersistenceService.loadSettings();
@@ -131,6 +132,12 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setLocale(String locale) async {
     _settings = _settings.copyWith(locale: locale);
     await PersistenceService.setLocale(locale);
+    notifyListeners();
+  }
+
+  Future<void> setShowQuotes(bool enabled) async {
+    _settings = _settings.copyWith(showQuotes: enabled);
+    await PersistenceService.setShowQuotes(enabled);
     notifyListeners();
   }
 

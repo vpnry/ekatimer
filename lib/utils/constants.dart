@@ -10,7 +10,7 @@ class AppConstants {
   static const int timerTickIntervalMs = 500;
 
   static const String databaseName = 'meditation_timer.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   static const String prefTimerMode = 'timer_mode';
   static const String prefTimerDuration = 'timer_duration';
@@ -33,6 +33,7 @@ class AppConstants {
   static const String prefFixedHourPresets = 'fixed_hour_presets';
   static const String prefTransparentWidget = 'transparent_widget';
   static const String prefUserQuotes = 'user_quotes';
+  static const String prefShowQuotes = 'show_quotes';
 
   static const String sessionStateStartTime = 'session_start_time';
   static const String sessionStateDuration = 'session_duration';
@@ -41,6 +42,7 @@ class AppConstants {
   static const String sessionStatePauseDuration = 'session_pause_duration';
   static const String sessionStateEndTime = 'session_end_time';
   static const String sessionStatePauseStartTime = 'session_pause_start_time';
+  static const String sessionStateIntention = 'session_intention';
 
   static const List<String> builtInSounds = [
     'Sadhu',

@@ -89,6 +89,10 @@ class SessionProvider extends ChangeNotifier {
     return DatabaseService.getSessionsInRange(start, end);
   }
 
+  Future<int?> getOldestSessionTimestamp() async {
+    return DatabaseService.getOldestSessionTimestamp();
+  }
+
   Future<void> updateSession(MeditationSession session) async {
     await DatabaseService.updateSession(session);
     await loadSessions();

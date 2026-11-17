@@ -39,6 +39,12 @@ dev_dependencies:
   # to generate app icons
   flutter_launcher_icons: ^0.14.4
 
+dependency_overrides:
+  alarm:
+    path: third_party/alarm
+  audioplayers_darwin:
+    path: third_party/audioplayers_darwin
+
 flutter:
   uses-material-design: true
   assets:

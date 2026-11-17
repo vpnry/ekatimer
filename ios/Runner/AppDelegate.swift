@@ -17,6 +17,10 @@ fileprivate var _widgetActionData: [String: Any]? = nil
   // Background task ID for keep-alive
   private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
   private var audioPlayer: AVAudioPlayer?
+  private let audioSessionQueue = DispatchQueue(
+    label: "org.tipitakapali.ekatimer.audioSession",
+    qos: .userInitiated
+  )
 
   /// Store widget action data from a deep link so Flutter can retrieve it.
   func setWidgetActionData(_ data: [String: Any]?) {
@@ -56,16 +60,8 @@ fileprivate var _widgetActionData: [String: Any]? = nil
     //   }
     // }
 
-    do {
-      try AVAudioSession.sharedInstance().setCategory(
-        .playback,
-        mode: .default,
-        options: [.mixWithOthers]
-      )
-      try AVAudioSession.sharedInstance().setActive(true)
-    } catch {
-      print("AppDelegate: Failed to set up audio session: \(error)")
-    }
+    // Audio session is configured and activated off the main thread by AudioService /
+    // alarm's BackgroundAudioManager (or playEndSound) when playback is actually needed.
 
     if #available(iOS 13.0, *) {
       BGTaskScheduler.shared.register(
@@ -85,6 +81,7 @@ fileprivate var _widgetActionData: [String: Any]? = nil
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     setupAlarmChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
     setupWidgetChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    setupBackgroundSettingsChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
   }
 
   // MARK: - UNUserNotificationCenterDelegate
@@ -192,7 +189,10 @@ fileprivate var _widgetActionData: [String: Any]? = nil
         result(true)
 
       case "stopEndSound":
-        self.audioPlayer?.stop()
+        self.audioSessionQueue.async { [weak self] in
+          self?.audioPlayer?.stop()
+          self?.audioPlayer = nil
+        }
         result(true)
 
       case "playEndSound":
@@ -205,6 +205,48 @@ fileprivate var _widgetActionData: [String: Any]? = nil
       case "hasExactAlarmPermission":
         result(true)
 
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func setupBackgroundSettingsChannel(binaryMessenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "org.tipitakapali.ekatimer/background_settings",
+      binaryMessenger: binaryMessenger
+    )
+
+    channel.setMethodCallHandler { (call, result) in
+      switch call.method {
+      case "getIosAlarmStatus":
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          DispatchQueue.main.async {
+            let authorized = settings.authorizationStatus == .authorized ||
+              settings.authorizationStatus == .provisional
+            let soundEnabled = settings.soundSetting == .enabled
+            var timeSensitiveEnabled = true
+            if #available(iOS 15.0, *) {
+              timeSensitiveEnabled = settings.timeSensitiveSetting == .enabled ||
+                settings.timeSensitiveSetting == .notSupported
+            }
+            result([
+              "notificationsAuthorized": authorized,
+              "soundEnabled": soundEnabled,
+              "timeSensitiveEnabled": timeSensitiveEnabled,
+            ])
+          }
+        }
+      case "openAppSettings":
+        DispatchQueue.main.async {
+          if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url, options: [:]) { success in
+              result(success)
+            }
+          } else {
+            result(false)
+          }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -370,16 +412,35 @@ fileprivate var _widgetActionData: [String: Any]? = nil
       return
     }
 
-    do {
-      try AVAudioSession.sharedInstance().setActive(true)
-      audioPlayer = try AVAudioPlayer(contentsOf: url)
-      audioPlayer?.volume        = 1.0
-      audioPlayer?.numberOfLoops = 0
-      audioPlayer?.play()
-      print("AppDelegate: Playing sound: \(url.lastPathComponent)")
-    } catch {
-      print("AppDelegate: Failed to play sound: \(error)")
-      AudioServicesPlaySystemSound(1005)
+    audioSessionQueue.async { [weak self] in
+      guard let self = self else { return }
+      do {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback ||
+          session.mode != .default ||
+          !session.categoryOptions.contains(.mixWithOthers)
+        {
+          try session.setCategory(
+            .playback,
+            mode: .default,
+            options: [.mixWithOthers]
+          )
+        }
+        try session.setActive(true)
+        self.audioPlayer?.stop()
+        let player = try AVAudioPlayer(contentsOf: url)
+        player.volume = 1.0
+        player.numberOfLoops = 0
+        player.prepareToPlay()
+        player.play()
+        self.audioPlayer = player
+        print("AppDelegate: Playing sound: \(url.lastPathComponent)")
+      } catch {
+        print("AppDelegate: Failed to play sound: \(error)")
+        DispatchQueue.main.async {
+          AudioServicesPlaySystemSound(1005)
+        }
+      }
     }
   }
 }

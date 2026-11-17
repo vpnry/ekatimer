@@ -333,12 +333,18 @@ class _MeditationScreenState extends State<MeditationScreen>
                               Expanded(
                                 child: ElevatedButton(
                                   onPressed: () async {
-                                    setState(() => _showStopConfirm = false);
+                                    setState(() {
+                                      _showStopConfirm = false;
+                                      _hasNavigatedToComplete = true;
+                                    });
                                     await timerProvider.stopSession(
                                       completed: false,
                                     );
                                     if (context.mounted) {
-                                      _navigateToComplete(context);
+                                      _navigateToComplete(
+                                        context,
+                                        isTimedOut: false,
+                                      );
                                     }
                                   },
                                   style: ElevatedButton.styleFrom(
@@ -504,6 +510,9 @@ class _MeditationScreenState extends State<MeditationScreen>
         if (timerProvider.timerMode == TimerMode.endAt &&
             timerProvider.endTime != null)
           _buildEndAtText(t, timerProvider),
+        if (timerProvider.sessionIntention != null &&
+            timerProvider.sessionIntention!.isNotEmpty)
+          _buildIntentionBadge(t, timerProvider),
         const Spacer(),
         _buildControlButtons(t, timerProvider),
         const SizedBox(height: 16),
@@ -520,6 +529,9 @@ class _MeditationScreenState extends State<MeditationScreen>
     final bool hasEndAt =
         timerProvider.timerMode == TimerMode.endAt &&
         timerProvider.endTime != null;
+    final bool hasIntention =
+        timerProvider.sessionIntention != null &&
+        timerProvider.sessionIntention!.isNotEmpty;
 
     return Column(
       children: [
@@ -527,11 +539,13 @@ class _MeditationScreenState extends State<MeditationScreen>
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Account for ~40px of endAt text below the circle if visible
+              // Account for endAt / intention badges below the circle if visible
+              final extraHeight =
+                  (hasEndAt ? 36.0 : 0.0) + (hasIntention ? 42.0 : 0.0);
               final availableHeight =
-                  constraints.maxHeight - (hasEndAt ? 40.0 : 0.0) - 16.0;
+                  constraints.maxHeight - extraHeight - 16.0;
               // Use up to 180px, but shrink to fit smaller screens
-              final circleSize = availableHeight.clamp(120.0, 180.0);
+              final circleSize = availableHeight.clamp(110.0, 180.0);
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -569,6 +583,9 @@ class _MeditationScreenState extends State<MeditationScreen>
                         circleSize: circleSize,
                       ),
                       if (hasEndAt) _buildEndAtText(t, timerProvider),
+                      if (timerProvider.sessionIntention != null &&
+                          timerProvider.sessionIntention!.isNotEmpty)
+                        _buildIntentionBadge(t, timerProvider),
                     ],
                   ),
                   Expanded(
@@ -693,6 +710,46 @@ class _MeditationScreenState extends State<MeditationScreen>
     );
   }
 
+  Widget _buildIntentionBadge(
+    TranslationService t,
+    TimerProvider timerProvider,
+  ) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withAlpha(20),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.spa_outlined,
+              size: 14,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                timerProvider.sessionIntention!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.colorScheme.onSurface.withAlpha(190),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildControlButtons(
     TranslationService t,
     TimerProvider timerProvider,
@@ -747,7 +804,10 @@ class _MeditationScreenState extends State<MeditationScreen>
     }
   }
 
-  void _navigateToComplete(BuildContext context) async {
+  void _navigateToComplete(
+    BuildContext context, {
+    bool isTimedOut = true,
+  }) async {
     final timerProvider = context.read<TimerProvider>();
     final sessionProvider = context.read<SessionProvider>();
     await sessionProvider.loadSessions();
@@ -759,7 +819,7 @@ class _MeditationScreenState extends State<MeditationScreen>
         MaterialPageRoute(
           builder: (_) => CompleteScreen(
             durationSeconds: timerProvider.elapsedSeconds,
-            isTimedOut: timerProvider.state == TimerState.completed,
+            isTimedOut: isTimedOut,
             sessionId: timerProvider.currentSessionId,
           ),
         ),

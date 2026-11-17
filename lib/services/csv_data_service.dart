@@ -1,6 +1,7 @@
 // lib/services/csv_data_service.dart
 
 import 'dart:io';
+import 'dart:ui' show Rect;
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,7 +12,6 @@ import 'database_service.dart';
 
 class CsvDataService {
   static const _headers = [
-    'id',
     'startTime',
     'endTime',
     'durationSeconds',
@@ -19,21 +19,24 @@ class CsvDataService {
     'timerMode',
     'completed',
     'notes',
+    'intention',
+    'rating',
   ];
 
   /// Exports all sessions to a CSV file and opens the share sheet.
-  static Future<String> exportToCsv() async {
+  static Future<String> exportToCsv({Rect? sharePositionOrigin}) async {
     final sessions = await DatabaseService.getAllSessions();
-    return exportSessionsToCsv(sessions);
+    return exportSessionsToCsv(
+      sessions,
+      sharePositionOrigin: sharePositionOrigin,
+    );
   }
 
-  /// Exports the given sessions list to a CSV file and opens the share sheet.
-  /// [filename] defaults to 'ekatimer_sessions.csv'.
-  static Future<String> exportSessionsToCsv(List<MeditationSession> sessions, {String filename = 'ekatimer_sessions.csv'}) async {
+  /// Encodes the given sessions list to a CSV string.
+  static String encodeSessionsToCsv(List<MeditationSession> sessions) {
     final rows = <List<dynamic>>[_headers];
     for (final session in sessions) {
       rows.add([
-        session.id,
         session.startTime.toIso8601String(),
         session.endTime?.toIso8601String() ?? '',
         session.durationSeconds.toString(),
@@ -41,10 +44,21 @@ class CsvDataService {
         session.timerMode,
         session.completed ? '1' : '0',
         session.notes ?? '',
+        session.intention ?? '',
+        session.rating?.toString() ?? '',
       ]);
     }
+    return Csv().encode(rows);
+  }
 
-    final csvString = Csv().encode(rows);
+  /// Exports the given sessions list to a CSV file and opens the share sheet.
+  /// [filename] defaults to 'ekatimer_sessions.csv'.
+  static Future<String> exportSessionsToCsv(
+    List<MeditationSession> sessions, {
+    String filename = 'ekatimer_sessions.csv',
+    Rect? sharePositionOrigin,
+  }) async {
+    final csvString = encodeSessionsToCsv(sessions);
 
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/$filename');
@@ -52,9 +66,9 @@ class CsvDataService {
 
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(file.path)],
+        files: [XFile(file.path, mimeType: 'text/csv')],
         subject: 'ekaTimer Session Data',
-        text: 'Meditation session data from ekaTimer',
+        sharePositionOrigin: sharePositionOrigin,
       ),
     );
 
@@ -96,6 +110,13 @@ class CsvDataService {
 
     if (csvString.trim().isEmpty) return [];
 
+    return parseCsvString(csvString);
+  }
+
+  /// Parses a CSV string into a list of [MeditationSession] objects.
+  static List<MeditationSession> parseCsvString(String csvString) {
+    if (csvString.trim().isEmpty) return [];
+
     final rows = Csv().decode(csvString);
     if (rows.length < 2) return []; // header only or empty
 
@@ -118,6 +139,8 @@ class CsvDataService {
     final timerModeIdx = headerRow.indexOf('timermode');
     final completedIdx = headerRow.indexOf('completed');
     final notesIdx = headerRow.indexOf('notes');
+    final intentionIdx = headerRow.indexOf('intention');
+    final ratingIdx = headerRow.indexOf('rating');
 
     final sessions = <MeditationSession>[];
     final uuid = const Uuid();
@@ -163,6 +186,17 @@ class CsvDataService {
             ? row[notesIdx].toString().trim()
             : null;
 
+        final intention = intentionIdx != -1 && row.length > intentionIdx
+            ? row[intentionIdx].toString().trim()
+            : null;
+
+        final parsedRating = ratingIdx != -1 && row.length > ratingIdx
+            ? int.tryParse(row[ratingIdx].toString().trim())
+            : null;
+        final rating = (parsedRating != null && parsedRating >= 1 && parsedRating <= 5)
+            ? parsedRating
+            : null;
+
         sessions.add(MeditationSession(
           id: id,
           startTime: startTime,
@@ -172,6 +206,8 @@ class CsvDataService {
           timerMode: timerMode,
           completed: completed,
           notes: notes?.isNotEmpty == true ? notes : null,
+          intention: intention?.isNotEmpty == true ? intention : null,
+          rating: rating,
         ));
       } catch (_) {
         continue;

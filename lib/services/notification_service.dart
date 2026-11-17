@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../theme/colors.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -13,7 +14,7 @@ class NotificationService {
     if (_initialized) return;
 
     const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/ic_notification');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -56,7 +57,8 @@ class NotificationService {
       channelDescription: 'Daily meditation reminders',
       importance: Importance.high,
       priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+      icon: '@drawable/ic_notification',
+      color: AppColors.primary,
     );
     const iosDetails = DarwinNotificationDetails(
       presentSound: true,

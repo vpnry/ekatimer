@@ -358,93 +358,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Divider(),
 
             _buildSectionHeader(context, t.translate('settings.quotes')),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: isDark
-                        ? Colors.white.withAlpha(25)
-                        : Colors.black.withAlpha(12),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 20,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _buildDataButton(
-                          context,
-                          icon: Icons.file_download_outlined,
-                          label: t.translate('settings.importQuotes'),
-                          onTap: () => _importQuotes(context),
-                          isDark: isDark,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildDataButton(
-                          context,
-                          icon: Icons.delete_outline,
-                          label: t.translate('settings.clearQuotes'),
-                          onTap: () => _clearQuotes(context),
-                          isDark: isDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            SwitchListTile(
+              key: const ValueKey('settings_show_quotes_switch'),
+              secondary: const Icon(Icons.format_quote_rounded),
+              title: Text(t.translate('settings.showQuotes')),
+              subtitle: Text(
+                t.translate('settings.showQuotesDesc'),
+                style: const TextStyle(fontSize: 13),
               ),
+              value: settings.showQuotes,
+              onChanged: (value) => settings.setShowQuotes(value),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Text(
-                t.translate('settings.importQuotesHint'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? Colors.white.withAlpha(100)
-                      : Colors.black.withAlpha(100),
-                ),
-              ),
-            ),
-
-            // Create Quotes guide tile
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: isDark
-                        ? Colors.white.withAlpha(25)
-                        : Colors.black.withAlpha(12),
-                  ),
-                ),
-                child: ListTile(
-                  leading: Icon(Icons.info_outline, color: AppColors.primary),
-                  title: Text(
-                    t.translate('settings.createQuotesTitle'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+            if (settings.showQuotes) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isDark
+                          ? Colors.white.withAlpha(25)
+                          : Colors.black.withAlpha(12),
                     ),
                   ),
-                  subtitle: Text(
-                    t.translate('settings.createQuotesSubtitle'),
-                    style: const TextStyle(fontSize: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 20,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildDataButton(
+                            context,
+                            icon: Icons.file_download_outlined,
+                            label: t.translate('settings.importQuotes'),
+                            onTap: () => _importQuotes(context),
+                            isDark: isDark,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildDataButton(
+                            context,
+                            icon: Icons.delete_outline,
+                            label: t.translate('settings.clearQuotes'),
+                            onTap: () => _clearQuotes(context),
+                            isDark: isDark,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showCreateQuotesGuide(context),
                 ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Text(
+                  t.translate('settings.importQuotesHint'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? Colors.white.withAlpha(100)
+                        : Colors.black.withAlpha(100),
+                  ),
+                ),
+              ),
+
+              // Create Quotes guide tile
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: isDark
+                          ? Colors.white.withAlpha(25)
+                          : Colors.black.withAlpha(12),
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Icon(Icons.info_outline, color: AppColors.primary),
+                    title: Text(
+                      t.translate('settings.createQuotesTitle'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(
+                      t.translate('settings.createQuotesSubtitle'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _showCreateQuotesGuide(context),
+                  ),
+                ),
+              ),
+            ],
 
             const Divider(),
 
@@ -853,9 +866,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _exportCsv(BuildContext context) async {
     final scaffold = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
 
     try {
-      await CsvDataService.exportToCsv();
+      await CsvDataService.exportToCsv(sharePositionOrigin: origin);
       if (context.mounted) {
         scaffold.showSnackBar(
           SnackBar(
@@ -1219,14 +1234,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildSectionLabel(context, 'Column format'),
               const SizedBox(height: 4),
               const Text(
-                'id — Auto-generated UUID for each session\n'
                 'startTime — Session start time (ISO 8601)\n'
                 'endTime — Session end time (ISO 8601)\n'
                 'durationSeconds — Actual duration in seconds\n'
                 'targetDurationSeconds — Planned duration in seconds (same as durationSeconds)\n'
                 'timerMode — Timer mode: timed | endAt | unlimited\n'
                 'completed — 1 session completed as planned | 0 stopped early\n'
-                'notes — Optional session notes',
+                'notes — Optional session notes\n'
+                'intention — Optional session task / name\n'
+                'rating — Optional 1-5 session rating',
                 style: TextStyle(fontSize: 12, height: 1.6),
               ),
               const SizedBox(height: 16),
@@ -1240,9 +1256,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SelectableText(
-                  'id,startTime,endTime,durationSeconds,targetDurationSeconds,timerMode,completed,notes\n'
-                  'fb004417-34f3-405c-8bdf-4340d5c44347,2015-01-01T00:00:00.000000,2015-01-01T02:12:52.000000,7972,7972,timed,1,good session\n'
-                  'b9b8a49a-e9ed-4799-895e-bdb4db6776ad,2015-01-01T04:30:07.000000,2015-01-01T05:14:09.000000,2642,2642,timed,1,nice session',
+                  'startTime,endTime,durationSeconds,targetDurationSeconds,timerMode,completed,notes,intention,rating\n'
+                  '2015-01-01T00:00:00.000000,2015-01-01T02:12:52.000000,7972,7972,timed,1,good session,Breath awareness,5\n'
+                  '2015-01-01T04:30:07.000000,2015-01-01T05:14:09.000000,2642,2642,timed,1,nice session,,',
                   style: TextStyle(
                     fontSize: 11,
                     fontFamily: 'monospace',

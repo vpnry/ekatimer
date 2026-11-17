@@ -8,6 +8,7 @@ import '../services/audio_service.dart';
 import '../services/vibration_service.dart';
 import '../services/database_service.dart';
 import '../services/alarm_service.dart';
+import '../services/background_settings_service.dart';
 import '../utils/constants.dart';
 
 enum TimerState { idle, delaying, running, paused, completed }
@@ -31,6 +32,7 @@ class TimerProvider extends ChangeNotifier {
   int _pauseDurationSeconds = 0;
   late DateTime _pauseStartTime;
   String? _currentSessionId;
+  String? _sessionIntention;
 
   int _lastIntervalMinute = -1;
   int _lastVibrationIntervalMinute = -1;
@@ -44,10 +46,13 @@ class TimerProvider extends ChangeNotifier {
   String endVibration = 'none';
   String intervalVibration = 'none';
   int volume = 80;
+  String alarmNotificationTitle = 'Meditation Complete';
+  String alarmNotificationBody = 'Your meditation session has ended.';
 
   int sessionDelaySeconds = 0;
   int _delayRemainingSeconds = 0;
   Timer? _delayTimer;
+  Timer? _dndRestoreTimer;
 
   Timer? _tickTimer;
   bool _alarmFired = false;
@@ -65,17 +70,27 @@ class TimerProvider extends ChangeNotifier {
   int get endAtMinute => _endAtMinute;
   int get delayRemainingSeconds => _delayRemainingSeconds;
   String? get currentSessionId => _currentSessionId;
+  String? get sessionIntention => _sessionIntention;
+  bool get hasPendingDndRestore => _dndRestoreTimer?.isActive ?? false;
 
   void configure({
     TimerMode? mode,
     int? durationMinutes,
     int? endAtHour,
     int? endAtMinute,
+    String? intention,
+    bool clearIntention = false,
   }) {
     if (mode != null) _timerMode = mode;
     if (durationMinutes != null) _durationMinutes = durationMinutes;
     if (endAtHour != null) _endAtHour = endAtHour;
     if (endAtMinute != null) _endAtMinute = endAtMinute;
+    if (clearIntention) {
+      _sessionIntention = null;
+    } else if (intention != null) {
+      final trimmed = intention.trim();
+      _sessionIntention = trimmed.isNotEmpty ? trimmed : null;
+    }
     notifyListeners();
   }
 
@@ -191,7 +206,13 @@ class TimerProvider extends ChangeNotifier {
 
   /// Called after the delay countdown completes, or immediately if no delay.
   Future<void> _beginRunning() async {
+    _dndRestoreTimer?.cancel();
+    _dndRestoreTimer = null;
     _state = TimerState.running;
+
+    if (_timerMode != TimerMode.unlimited) {
+      await BackgroundSettingsService.prepareDndForSession();
+    }
 
     await _audioService.setVolume(volume / 100.0);
     await _audioService.playSound(startSound);
@@ -205,6 +226,8 @@ class TimerProvider extends ChangeNotifier {
         assetAudioPath: _assetPath(endSound),
         vibrate: endVibration != 'none',
         volume: volume / 100.0,
+        title: alarmNotificationTitle,
+        body: alarmNotificationBody,
       );
     } else if (_timerMode == TimerMode.unlimited) {
       // Schedule a dummy keep-alive alarm far in the future so the alarm
@@ -216,6 +239,8 @@ class TimerProvider extends ChangeNotifier {
         assetAudioPath: null,
         vibrate: false,
         volume: 0.0,
+        title: alarmNotificationTitle,
+        body: alarmNotificationBody,
       );
     }
 
@@ -283,6 +308,8 @@ class TimerProvider extends ChangeNotifier {
         assetAudioPath: _assetPath(endSound),
         vibrate: endVibration != 'none',
         volume: volume / 100.0,
+        title: alarmNotificationTitle,
+        body: alarmNotificationBody,
       );
     } else if (_timerMode == TimerMode.unlimited) {
       // Re-schedule keep-alive dummy alarm on resume
@@ -293,6 +320,8 @@ class TimerProvider extends ChangeNotifier {
         assetAudioPath: null,
         vibrate: false,
         volume: 0.0,
+        title: alarmNotificationTitle,
+        body: alarmNotificationBody,
       );
     }
 
@@ -315,6 +344,9 @@ class TimerProvider extends ChangeNotifier {
     if (completed) {
       await _audioService.playSound(endSound);
       await _vibrationService.vibrate(endVibration);
+      _scheduleDndRestore();
+    } else {
+      await BackgroundSettingsService.restoreDndAfterSession();
     }
 
     final session = MeditationSession(
@@ -325,6 +357,7 @@ class TimerProvider extends ChangeNotifier {
       targetDurationSeconds: _totalDurationSeconds,
       timerMode: _timerMode.asString,
       completed: completed,
+      intention: _sessionIntention,
     );
     await DatabaseService.insertSession(session);
 
@@ -372,6 +405,7 @@ class TimerProvider extends ChangeNotifier {
 
     final modeStr = await PersistenceService.loadActiveSessionMode();
     _timerMode = TimerMode.fromString(modeStr ?? 'timed');
+    _sessionIntention = await PersistenceService.loadActiveSessionIntention();
 
     final isPaused = await PersistenceService.loadActiveSessionIsPaused();
     _state = isPaused ? TimerState.paused : TimerState.running;
@@ -407,6 +441,8 @@ class TimerProvider extends ChangeNotifier {
           assetAudioPath: _assetPath(endSound),
           vibrate: endVibration != 'none',
           volume: volume / 100.0,
+          title: alarmNotificationTitle,
+          body: alarmNotificationBody,
         );
       } else if (_timerMode == TimerMode.unlimited) {
         // Re-schedule keep-alive dummy alarm when restoring a running session
@@ -417,6 +453,8 @@ class TimerProvider extends ChangeNotifier {
           assetAudioPath: null,
           vibrate: false,
           volume: 0.0,
+          title: alarmNotificationTitle,
+          body: alarmNotificationBody,
         );
       }
       _startTick();
@@ -436,6 +474,7 @@ class TimerProvider extends ChangeNotifier {
       pauseStartTime: _state == TimerState.paused
           ? _pauseStartTime.millisecondsSinceEpoch
           : null,
+      intention: _sessionIntention,
     );
   }
 
@@ -558,12 +597,21 @@ class TimerProvider extends ChangeNotifier {
       targetDurationSeconds: _totalDurationSeconds,
       timerMode: _timerMode.asString,
       completed: true,
+      intention: _sessionIntention,
     );
     await DatabaseService.insertSession(session);
 
     await PersistenceService.clearActiveSession();
+    _scheduleDndRestore();
 
     notifyListeners();
+  }
+
+  void _scheduleDndRestore() {
+    _dndRestoreTimer?.cancel();
+    _dndRestoreTimer = Timer(const Duration(seconds: 20), () {
+      BackgroundSettingsService.restoreDndAfterSession();
+    });
   }
 
   Future<bool> hasActiveSession() async {
@@ -576,7 +624,10 @@ class TimerProvider extends ChangeNotifier {
     _delayTimer = null;
     _stopTick();
     if (cancelAlarms) {
+      _dndRestoreTimer?.cancel();
+      _dndRestoreTimer = null;
       _alarmService.cancelAllAlarms();
+      BackgroundSettingsService.restoreDndAfterSession();
     }
     _state = TimerState.idle;
     _elapsedSeconds = 0;
@@ -585,6 +636,7 @@ class TimerProvider extends ChangeNotifier {
     _pauseDurationSeconds = 0;
     _delayRemainingSeconds = 0;
     _currentSessionId = null;
+    _sessionIntention = null;
     _lastIntervalMinute = -1;
     _lastVibrationIntervalMinute = -1;
     _alarmFired = false;
@@ -592,8 +644,11 @@ class TimerProvider extends ChangeNotifier {
   }
 
   Future<void> stopSounds() async {
+    _dndRestoreTimer?.cancel();
+    _dndRestoreTimer = null;
     await _audioService.stop();
     await _vibrationService.cancel();
+    await BackgroundSettingsService.restoreDndAfterSession();
   }
 
   /// Called when the alarm package fires (Alarm.ringing stream).
@@ -610,8 +665,11 @@ class TimerProvider extends ChangeNotifier {
   void dispose() {
     _delayTimer?.cancel();
     _delayTimer = null;
+    _dndRestoreTimer?.cancel();
+    _dndRestoreTimer = null;
     _stopTick();
     _alarmService.cancelAllAlarms();
+    BackgroundSettingsService.restoreDndAfterSession();
     super.dispose();
   }
 }
