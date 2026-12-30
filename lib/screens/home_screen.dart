@@ -1141,7 +1141,8 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
                 SizedBox(
                   width: 64,
                   height: 120,
-                  child: ListWheelScrollView(
+                  child: ListWheelScrollView.useDelegate(
+                    key: const ValueKey('end_at_hour_wheel'),
                     itemExtent: 48,
                     diameterRatio: 1.2,
                     useMagnifier: true,
@@ -1151,26 +1152,28 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
                     onSelectedItemChanged: (index) {
                       setState(() => _endAtHour = index);
                     },
-                    children: List.generate(24, (index) {
-                      final isSelected = index == _endAtHour;
-                      return Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            index.toString().padLeft(2, '0'),
-                            style: TextStyle(
-                              fontSize: isSelected ? 28 : 20,
-                              fontWeight: isSelected
-                                  ? FontWeight.w500
-                                  : FontWeight.w300,
-                              color: isSelected
-                                  ? accentColor
-                                  : secondaryText.withAlpha(120),
+                    childDelegate: ListWheelChildLoopingListDelegate(
+                      children: List.generate(24, (index) {
+                        final isSelected = index == _endAtHour;
+                        return Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              index.toString().padLeft(2, '0'),
+                              style: TextStyle(
+                                fontSize: isSelected ? 28 : 20,
+                                fontWeight: isSelected
+                                    ? FontWeight.w500
+                                    : FontWeight.w300,
+                                color: isSelected
+                                    ? accentColor
+                                    : secondaryText.withAlpha(120),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
+                    ),
                   ),
                 ),
                 Padding(
@@ -1186,7 +1189,8 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
                 SizedBox(
                   width: 64,
                   height: 120,
-                  child: ListWheelScrollView(
+                  child: ListWheelScrollView.useDelegate(
+                    key: const ValueKey('end_at_minute_wheel'),
                     itemExtent: 48,
                     diameterRatio: 1.2,
                     useMagnifier: true,
@@ -1196,26 +1200,28 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
                     onSelectedItemChanged: (index) {
                       setState(() => _endAtMinute = index);
                     },
-                    children: List.generate(60, (index) {
-                      final isSelected = index == _endAtMinute;
-                      return Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            index.toString().padLeft(2, '0'),
-                            style: TextStyle(
-                              fontSize: isSelected ? 28 : 20,
-                              fontWeight: isSelected
-                                  ? FontWeight.w500
-                                  : FontWeight.w300,
-                              color: isSelected
-                                  ? accentColor
-                                  : secondaryText.withAlpha(120),
+                    childDelegate: ListWheelChildLoopingListDelegate(
+                      children: List.generate(60, (index) {
+                        final isSelected = index == _endAtMinute;
+                        return Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              index.toString().padLeft(2, '0'),
+                              style: TextStyle(
+                                fontSize: isSelected ? 28 : 20,
+                                fontWeight: isSelected
+                                    ? FontWeight.w500
+                                    : FontWeight.w300,
+                                color: isSelected
+                                    ? accentColor
+                                    : secondaryText.withAlpha(120),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

@@ -23,11 +23,18 @@ import 'package:ekatimer/widgets/session_card.dart';
 
 class FakeSessionProvider extends SessionProvider {
   final List<MeditationSession> _items;
+  final List<WeeklyDataPoint>? _weeklyData;
+  final List<MonthlyDataPoint>? _monthlyData;
+  final List<YearlyDataPoint>? _yearlyData;
   MeditationSession? lastUpdated;
   String? lastDeletedId;
 
-  FakeSessionProvider([List<MeditationSession>? initial])
-      : _items = List<MeditationSession>.from(initial ?? []);
+  FakeSessionProvider([
+    List<MeditationSession>? initial,
+    this._weeklyData,
+    this._monthlyData,
+    this._yearlyData,
+  ]) : _items = List<MeditationSession>.from(initial ?? []);
 
   @override
   List<MeditationSession> get sessions => _items;
@@ -80,19 +87,16 @@ class FakeSessionProvider extends SessionProvider {
   }
 
   @override
-  Future<List<WeeklyDataPoint>> getWeeklyData({int weeks = 8}) async => [
-        WeeklyDataPoint(label: 'W1', durationSeconds: 600),
-      ];
+  Future<List<WeeklyDataPoint>> getWeeklyData({int weeks = 8}) async =>
+      _weeklyData ?? [WeeklyDataPoint(label: 'W1', durationSeconds: 600)];
 
   @override
-  Future<List<MonthlyDataPoint>> getMonthlyData({int months = 12}) async => [
-        MonthlyDataPoint(label: 'Nov', durationSeconds: 600),
-      ];
+  Future<List<MonthlyDataPoint>> getMonthlyData({int months = 12}) async =>
+      _monthlyData ?? [MonthlyDataPoint(label: 'Nov', durationSeconds: 600)];
 
   @override
-  Future<List<YearlyDataPoint>> getYearlyData() async => [
-        YearlyDataPoint(label: '2026', durationSeconds: 600),
-      ];
+  Future<List<YearlyDataPoint>> getYearlyData() async =>
+      _yearlyData ?? [YearlyDataPoint(label: '2026', durationSeconds: 600)];
 }
 
 Future<Widget> _wrapApp({
@@ -144,6 +148,7 @@ void main() {
   group('HomeScreen Presets, Granular Picker & Intention', () {
     testWidgets('Presets have larger high-contrast text in dark mode', (tester) async {
       final settings = SettingsProvider();
+      addTearDown(settings.dispose);
       await settings.setThemeMode('dark');
 
       await tester.pumpWidget(
@@ -285,6 +290,114 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('End At hour and minute wheels scroll endlessly across boundaries', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const MeditationHomeScreen(),
+          translations: translations,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('End At'));
+      await tester.pumpAndSettle();
+
+      final hourWheelFinder = find.byKey(const ValueKey('end_at_hour_wheel'));
+      final minuteWheelFinder = find.byKey(const ValueKey('end_at_minute_wheel'));
+      expect(hourWheelFinder, findsOneWidget);
+      expect(minuteWheelFinder, findsOneWidget);
+
+      final hourWheel = tester.widget<ListWheelScrollView>(hourWheelFinder);
+      final minuteWheel = tester.widget<ListWheelScrollView>(minuteWheelFinder);
+      expect(hourWheel.childDelegate, isA<ListWheelChildLoopingListDelegate>());
+      expect(minuteWheel.childDelegate, isA<ListWheelChildLoopingListDelegate>());
+
+      final hourCtrl = hourWheel.controller! as FixedExtentScrollController;
+      final minuteCtrl = minuteWheel.controller! as FixedExtentScrollController;
+
+      // Hour: jump to 23, scroll forward past 23 -> 0 (12:xx AM)
+      hourCtrl.jumpToItem(23);
+      minuteCtrl.jumpToItem(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:00 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.drag(hourWheelFinder, const Offset(0, -48));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 12:00 AM'),
+        ),
+        findsOneWidget,
+      );
+
+      // Hour: scroll backward from 00 -> 23 (11:00 PM)
+      await tester.drag(hourWheelFinder, const Offset(0, 48));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:00 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      // Minute: jump to 59, scroll forward past 59 -> 0 (11:00 PM)
+      minuteCtrl.jumpToItem(59);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:59 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.drag(minuteWheelFinder, const Offset(0, -48));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:00 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      // Minute: scroll backward from 0 -> 59 again
+      await tester.drag(minuteWheelFinder, const Offset(0, 48));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:59 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      // Negative and multi-revolution indices still wrap cleanly via modulo
+      hourCtrl.jumpToItem(-1);
+      minuteCtrl.jumpToItem(125);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_start_button')),
+          matching: find.text('Until 11:05 PM'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Optional session name field sits under Play button with centered label', (tester) async {
@@ -715,11 +828,147 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No sessions on this day'), findsOneWidget);
     });
+
+    testWidgets('Weekly, Monthly, and Yearly tabs use larger readable font sizes and breakdown cards without overflow', (tester) async {
+      final weekly = [
+        for (int i = 1; i <= 8; i++)
+          WeeklyDataPoint(label: 'W$i', durationSeconds: i == 8 ? 5400 : 1800),
+      ];
+      final monthly = [
+        for (final m in const [
+          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        ])
+          MonthlyDataPoint(label: m, durationSeconds: m == 'Dec' ? 7200 : 900),
+      ];
+      final yearly = [
+        YearlyDataPoint(label: '2026', durationSeconds: 18000),
+        YearlyDataPoint(label: '2025', durationSeconds: 3600),
+        YearlyDataPoint(label: '2024', durationSeconds: 0),
+      ];
+
+      final provider = FakeSessionProvider(const [], weekly, monthly, yearly);
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.setThemeMode('dark');
+
+      Future<void> verifyTab({
+        required String tabLabel,
+        required Key chartKey,
+        required Key breakdownKey,
+        required String sampleLabel,
+        required String sampleDuration,
+      }) async {
+        final tabFinder = find.text(tabLabel);
+        await tester.ensureVisible(tabFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(tabFinder);
+        await tester.pumpAndSettle();
+
+        final chartFinder = find.byKey(chartKey);
+        final breakdownFinder = find.byKey(breakdownKey);
+        expect(chartFinder, findsOneWidget);
+        expect(breakdownFinder, findsOneWidget);
+
+        final chartAxisText = tester.widget<Text>(
+          find.descendant(
+            of: chartFinder,
+            matching: find.text(sampleLabel),
+          ).first,
+        );
+        expect(chartAxisText.style?.fontSize, greaterThanOrEqualTo(14));
+
+        final chartValueText = tester.widget<Text>(
+          find.descendant(
+            of: chartFinder,
+            matching: find.text(sampleDuration),
+          ).first,
+        );
+        expect(chartValueText.style?.fontSize, greaterThanOrEqualTo(13));
+
+        final breakdownLabelText = tester.widget<Text>(
+          find.descendant(
+            of: breakdownFinder,
+            matching: find.text(sampleLabel),
+          ).first,
+        );
+        expect(breakdownLabelText.style?.fontSize, greaterThanOrEqualTo(17));
+        expect(tester.takeException(), isNull);
+      }
+
+      // Standard phone size
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+          settingsProvider: settings,
+          themeMode: ThemeMode.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await verifyTab(
+        tabLabel: 'Weekly',
+        chartKey: const ValueKey('stats_weekly_chart'),
+        breakdownKey: const ValueKey('stats_weekly_breakdown'),
+        sampleLabel: 'W8',
+        sampleDuration: '1h 30m',
+      );
+      await verifyTab(
+        tabLabel: 'Monthly',
+        chartKey: const ValueKey('stats_monthly_chart'),
+        breakdownKey: const ValueKey('stats_monthly_breakdown'),
+        sampleLabel: 'Dec',
+        sampleDuration: '2h',
+      );
+      await verifyTab(
+        tabLabel: 'Yearly',
+        chartKey: const ValueKey('stats_yearly_chart'),
+        breakdownKey: const ValueKey('stats_yearly_breakdown'),
+        sampleLabel: '2026',
+        sampleDuration: '5h',
+      );
+
+      // Narrow 320px + 1.8x font scale across Weekly, Monthly, Yearly
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const StatsScreen(),
+            translations: translations,
+            sessionProvider: provider,
+            settingsProvider: settings,
+            themeMode: ThemeMode.dark,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final tab in const ['Weekly', 'Monthly', 'Yearly']) {
+        final tabFinder = find.text(tab);
+        await tester.ensureVisible(tabFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(tabFinder);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 
   group('AlarmHelpScreen', () {
     testWidgets('AlarmHelpScreen renders cleanly in dark mode', (tester) async {
       final settings = SettingsProvider();
+      addTearDown(settings.dispose);
       await settings.setThemeMode('dark');
 
       await tester.pumpWidget(

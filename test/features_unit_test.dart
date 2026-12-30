@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -154,6 +155,45 @@ void main() {
       expect(parsed[0].notes, 'Good sit');
       expect(parsed[0].intention, isNull);
       expect(parsed[0].rating, isNull);
+    });
+
+    test('generated 3-year demo CSV parses completely via CsvDataService', () {
+      final tempDir = Directory.systemTemp.createTempSync('ekatimer_csv_test_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final csvFile = File('${tempDir.path}/meditation_log_3years.csv');
+
+      final result = Process.runSync('python3', [
+        'scripts/generate_meditation_log_csv.py',
+        '--output',
+        csvFile.path,
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(csvFile.existsSync(), isTrue);
+
+      final content = csvFile.readAsStringSync();
+      final lines = content.trim().split('\n');
+      final parsed = CsvDataService.parseCsvString(content);
+
+      expect(parsed.length, lines.length - 1);
+      expect(parsed.length, greaterThan(2000));
+      final years = parsed.map((s) => s.startTime.year).toSet();
+      expect(years.length, 3);
+
+      final avgSeconds =
+          parsed.fold<int>(0, (sum, s) => sum + s.durationSeconds) /
+              parsed.length;
+      expect(avgSeconds, closeTo(5400, 300)); // ~1.5h per session
+
+      final sessionsPerDay = <String, int>{};
+      for (final s in parsed) {
+        final key =
+            '${s.startTime.year}-${s.startTime.month}-${s.startTime.day}';
+        sessionsPerDay[key] = (sessionsPerDay[key] ?? 0) + 1;
+      }
+      expect(
+        sessionsPerDay.values.every((count) => count >= 3 && count <= 4),
+        isTrue,
+      );
     });
   });
 

@@ -96,7 +96,7 @@ class _StatsScreenState extends State<StatsScreen>
     final remainingSeconds = seconds % 60;
 
     if (hours > 0) {
-      return '${hours}h ${minutes}m';
+      return minutes > 0 ? '${hours}h ${minutes}m' : '${hours}h';
     } else if (minutes > 0) {
       return '${minutes}m';
     } else {
@@ -1569,6 +1569,8 @@ class _StatsScreenState extends State<StatsScreen>
           return const Center(child: CircularProgressIndicator());
         }
 
+        final data = snapshot.data!;
+        final accent = isDark ? AppColors.primaryDark : AppColors.primary;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -1580,13 +1582,28 @@ class _StatsScreenState extends State<StatsScreen>
               ),
               const SizedBox(height: 24),
               SizedBox(
-                height: 260,
+                key: const ValueKey('stats_weekly_chart'),
+                height: 270,
                 child: _buildBarChart(
                   context,
-                  data: snapshot.data!,
-                  barColor: isDark ? AppColors.primaryDark : AppColors.primary,
+                  data: data,
+                  barColor: accent,
                 ),
               ),
+              if (data.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _buildPeriodBreakdownCard(
+                  context,
+                  key: const ValueKey('stats_weekly_breakdown'),
+                  items: data.reversed
+                      .map((d) => (
+                            label: d.label as String,
+                            durationSeconds: d.durationSeconds as int,
+                          ))
+                      .toList(),
+                  accentColor: accent,
+                ),
+              ],
             ],
           ),
         );
@@ -1608,6 +1625,9 @@ class _StatsScreenState extends State<StatsScreen>
           return const Center(child: CircularProgressIndicator());
         }
 
+        final data = snapshot.data!;
+        final accent =
+            isDark ? AppColors.secondaryDark : AppColors.primaryLight;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -1619,14 +1639,28 @@ class _StatsScreenState extends State<StatsScreen>
               ),
               const SizedBox(height: 24),
               SizedBox(
-                height: 260,
+                key: const ValueKey('stats_monthly_chart'),
+                height: 270,
                 child: _buildBarChart(
                   context,
-                  data: snapshot.data!,
-                  barColor:
-                      isDark ? AppColors.secondaryDark : AppColors.primaryLight,
+                  data: data,
+                  barColor: accent,
                 ),
               ),
+              if (data.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _buildPeriodBreakdownCard(
+                  context,
+                  key: const ValueKey('stats_monthly_breakdown'),
+                  items: data.reversed
+                      .map((d) => (
+                            label: d.label as String,
+                            durationSeconds: d.durationSeconds as int,
+                          ))
+                      .toList(),
+                  accentColor: accent,
+                ),
+              ],
             ],
           ),
         );
@@ -1636,6 +1670,7 @@ class _StatsScreenState extends State<StatsScreen>
 
   Widget _buildYearlyTab(BuildContext context, SessionProvider provider) {
     final t = TranslationService.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (_yearlyDataFuture == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -1648,10 +1683,11 @@ class _StatsScreenState extends State<StatsScreen>
         }
 
         final data = snapshot.data!;
-        const itemsPerRow = 6;
+        const itemsPerRow = 4;
         final rowCount = (data.length + itemsPerRow - 1) ~/ itemsPerRow;
-        const rowHeight = 160.0;
-        final chartHeight = rowCount * rowHeight;
+        const rowHeight = 190.0;
+        final chartHeight = data.isEmpty ? 120.0 : rowCount * rowHeight;
+        final accent = isDark ? AppColors.primaryDark : AppColors.primary;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -1664,16 +1700,31 @@ class _StatsScreenState extends State<StatsScreen>
               ),
               const SizedBox(height: 24),
               SizedBox(
+                key: const ValueKey('stats_yearly_chart'),
                 height: chartHeight,
                 child: _buildYearlyChart(
                   context,
                   data: data,
-                  barColor: Theme.of(context).brightness == Brightness.dark
+                  barColor: isDark
                       ? AppColors.primaryDark.withAlpha(200)
                       : AppColors.primary.withAlpha(180),
                   itemsPerRow: itemsPerRow,
                 ),
               ),
+              if (data.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _buildPeriodBreakdownCard(
+                  context,
+                  key: const ValueKey('stats_yearly_breakdown'),
+                  items: data
+                      .map((d) => (
+                            label: d.label as String,
+                            durationSeconds: d.durationSeconds as int,
+                          ))
+                      .toList(),
+                  accentColor: accent,
+                ),
+              ],
             ],
           ),
         );
@@ -1681,13 +1732,145 @@ class _StatsScreenState extends State<StatsScreen>
     );
   }
 
-  /// Yearly bar chart that splits years into multiple rows (e.g., 6 per row)
-  /// so all years are visible without being squished.
+  Widget _buildPeriodBreakdownCard(
+    BuildContext context, {
+    required Key key,
+    required List<({String label, int durationSeconds})> items,
+    required Color accentColor,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryText = isDark
+        ? AppColors.onSurfaceVariantDark
+        : AppColors.textSecondaryLight;
+
+    return Card(
+      key: key,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        items[i].label,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 17,
+                          fontWeight: items[i].durationSeconds > 0
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                          color: items[i].durationSeconds > 0
+                              ? theme.colorScheme.onSurface
+                              : secondaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        TimeUtils.formatDurationReadable(
+                          items[i].durationSeconds,
+                        ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: items[i].durationSeconds > 0
+                              ? accentColor
+                              : secondaryText,
+                        ),
+                        textAlign: TextAlign.right,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChartBarColumn(
+    BuildContext context, {
+    required String label,
+    required int seconds,
+    required int maxSeconds,
+    required double maxBarHeight,
+    required Color barColor,
+  }) {
+    final theme = Theme.of(context);
+    final bool hasValue = seconds > 0;
+    final height = maxSeconds > 0 ? (seconds / maxSeconds) * maxBarHeight : 0.0;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          SizedBox(
+            height: 24,
+            child: hasValue
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _formatShortDuration(seconds),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      maxLines: 1,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: height.clamp(4.0, maxBarHeight),
+            decoration: BoxDecoration(
+              color: hasValue
+                  ? barColor
+                  : theme.dividerColor.withValues(alpha: 0.15),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(6),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 24,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                ),
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Yearly bar chart that splits years into multiple rows (4 per row)
+  /// so labels and bar values remain large and easy to read.
   Widget _buildYearlyChart(
     BuildContext context, {
     required List<dynamic> data,
     required Color barColor,
-    int itemsPerRow = 6,
+    int itemsPerRow = 4,
   }) {
     final t = TranslationService.of(context);
     if (data.isEmpty) {
@@ -1721,66 +1904,14 @@ class _StatsScreenState extends State<StatsScreen>
             children: [
               // Real data bars.
               ...rowData.map((point) {
-                final int seconds = point.durationSeconds;
-                final bool hasValue = seconds > 0;
-                final height = maxSeconds > 0
-                    ? (seconds / maxSeconds) * 100.0
-                    : 0.0;
-
                 return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        SizedBox(
-                          height: 14,
-                          child: hasValue
-                              ? FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    _formatShortDuration(seconds),
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 1,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          height: height.clamp(4.0, 100.0),
-                          decoration: BoxDecoration(
-                            color: hasValue
-                                ? barColor
-                                : Theme.of(
-                                    context,
-                                  ).dividerColor.withValues(alpha: 0.15),
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(6),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          height: 14,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              point.label,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                              maxLines: 1,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: _buildChartBarColumn(
+                    context,
+                    label: point.label,
+                    seconds: point.durationSeconds,
+                    maxSeconds: maxSeconds,
+                    maxBarHeight: 110.0,
+                    barColor: barColor,
                   ),
                 );
               }),
@@ -1797,7 +1928,7 @@ class _StatsScreenState extends State<StatsScreen>
     );
   }
 
-  // Unified bar chart component which implements text fitting to prevent wrapping issues.
+  // Unified bar chart component with generous column widths so labels stay readable.
   Widget _buildBarChart(
     BuildContext context, {
     required List<dynamic> data,
@@ -1818,72 +1949,51 @@ class _StatsScreenState extends State<StatsScreen>
       (max, d) => d.durationSeconds > max ? d.durationSeconds : max,
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: data.map((point) {
-        final int seconds = point.durationSeconds;
-        final bool hasValue = seconds > 0;
-        final height = maxSeconds > 0 ? (seconds / maxSeconds) * 150.0 : 0.0;
+    const minColumnWidth = 60.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final needsHorizontalScroll =
+            data.length * minColumnWidth > constraints.maxWidth;
 
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                // Display label only if time exists. Fit to container width.
-                SizedBox(
-                  height: 16,
-                  child: hasValue
-                      ? FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            _formatShortDuration(seconds),
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                const SizedBox(height: 4),
-                // Chart columns with responsive round edges.
-                Container(
-                  height: height.clamp(4.0, 150.0),
-                  decoration: BoxDecoration(
-                    color: hasValue
-                        ? barColor
-                        : Theme.of(context).dividerColor.withValues(
-                            alpha: 0.15,
-                          ), // Dim inactive bars
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(6),
-                    ),
+        if (needsHorizontalScroll) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: data.map((point) {
+                return SizedBox(
+                  width: minColumnWidth,
+                  child: _buildChartBarColumn(
+                    context,
+                    label: point.label,
+                    seconds: point.durationSeconds,
+                    maxSeconds: maxSeconds,
+                    maxBarHeight: 160.0,
+                    barColor: barColor,
                   ),
-                ),
-                const SizedBox(height: 8),
-                // X-Axis labels scaled down to prevent text wraps.
-                SizedBox(
-                  height: 16,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      point.label,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-              ],
+                );
+              }).toList(),
             ),
-          ),
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: data.map((point) {
+            return Expanded(
+              child: _buildChartBarColumn(
+                context,
+                label: point.label,
+                seconds: point.durationSeconds,
+                maxSeconds: maxSeconds,
+                maxBarHeight: 160.0,
+                barColor: barColor,
+              ),
+            );
+          }).toList(),
         );
-      }).toList(),
+      },
     );
   }
 }
