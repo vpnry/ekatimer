@@ -81,7 +81,7 @@ struct QuickStartWidgetView: View {
     }
 
     var body: some View {
-        let content = VStack(spacing: 4) {
+        VStack(spacing: 4) {
             Spacer()
 
             // Icon
@@ -105,15 +105,21 @@ struct QuickStartWidgetView: View {
             Spacer()
         }
         .widgetURL(widgetUrl)
+        .compatWidgetBackground(bgColor)
+    }
+}
 
+private extension View {
+    func compatWidgetBackground(_ bgColor: Color) -> AnyView {
         if #available(iOS 17.0, *) {
-            content
-                .containerBackground(bgColor, for: .widget)
+            return AnyView(containerBackground(bgColor, for: .widget))
         } else {
-            ZStack {
-                bgColor.ignoresSafeArea()
-                content
-            }
+            return AnyView(
+                ZStack {
+                    bgColor.ignoresSafeArea()
+                    self
+                }
+            )
         }
     }
 }
