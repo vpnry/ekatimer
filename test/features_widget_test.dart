@@ -962,6 +962,35 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
+
+      // Light mode Monthly uses high-contrast AppColors.secondary instead of pale primaryLight
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      final lightSettings = SettingsProvider();
+      addTearDown(lightSettings.dispose);
+      await lightSettings.setThemeMode('light');
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const StatsScreen(),
+          translations: translations,
+          sessionProvider: provider,
+          settingsProvider: lightSettings,
+          themeMode: ThemeMode.light,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      final monthlyValueText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('stats_monthly_breakdown')),
+          matching: find.text('2h'),
+        ).first,
+      );
+      expect(monthlyValueText.style?.color, AppColors.secondary);
+      expect(monthlyValueText.style?.color, isNot(AppColors.primaryLight));
     });
   });
 

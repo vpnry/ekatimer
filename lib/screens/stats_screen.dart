@@ -163,7 +163,7 @@ class _StatsScreenState extends State<StatsScreen>
     final streakColor = isDark ? AppColors.tertiaryDark : AppColors.accent;
     final bestStreakColor = isDark
         ? AppColors.secondaryDark
-        : AppColors.primaryLight;
+        : AppColors.secondary;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -1627,7 +1627,7 @@ class _StatsScreenState extends State<StatsScreen>
 
         final data = snapshot.data!;
         final accent =
-            isDark ? AppColors.secondaryDark : AppColors.primaryLight;
+            isDark ? AppColors.secondaryDark : AppColors.secondary;
         return SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
