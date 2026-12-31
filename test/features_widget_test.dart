@@ -1868,13 +1868,24 @@ void main() {
       expect(find.text('Ready for Peaceful Sits'), findsOneWidget);
       expect(find.text('Let Auto-Lock turn off your screen'), findsOneWidget);
       expect(find.text('Focus & Silent Mode'), findsOneWidget);
+      // Status banner sits inside card while Enable Notifications replaces Get Started at bottom
+      expect(find.byKey(const ValueKey('onboarding_ios_status_banner')), findsOneWidget);
+      expect(
+        find.text('Notifications disabled — alarm may not ring'),
+        findsOneWidget,
+      );
+      expect(find.text('Get Started'), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding_continue_btn')), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding_ios_enable_notif_btn')), findsOneWidget);
       expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('onboarding_ios_enable_notif_btn')));
       await tester.pumpAndSettle();
 
       expect(find.text('Enabled'), findsOneWidget);
+      expect(find.text('Notifications & alarm ready'), findsOneWidget);
       expect(find.text('All Set — Get Started'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_ios_enable_notif_btn')), findsNothing);
       expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('onboarding_continue_btn')));

@@ -194,7 +194,8 @@ class _OnboardingSetupScreenState extends State<OnboardingSetupScreen>
       }
       await NotificationService().requestPermissions();
       final updated = await _loadNativeStatus();
-      if (!updated.notificationsEnabled) {
+      if (!updated.notificationsEnabled ||
+          (_isIos && !updated.iosSoundEnabled)) {
         if (_isAndroid) {
           await BackgroundSettingsService.openAppNotificationSettings();
         } else if (_isIos) {
@@ -721,24 +722,51 @@ class _OnboardingSetupScreenState extends State<OnboardingSetupScreen>
                 ),
               ],
             ),
-            if (!notifReady) ...[
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  key: const ValueKey('onboarding_ios_enable_notif_btn'),
-                  onPressed: _busy ? null : _handleEnableNotifications,
-                  icon: const Icon(Icons.notifications_outlined, size: 18),
-                  label: Text(t.translate('onboarding.enableNotifications')),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+            const SizedBox(height: 14),
+            Container(
+              key: const ValueKey('onboarding_ios_status_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: (notifReady ? AppColors.success : AppColors.warning)
+                    .withAlpha(isDark ? 36 : 22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: (notifReady ? AppColors.success : AppColors.warning)
+                      .withAlpha(isDark ? 120 : 95),
                 ),
               ),
-            ],
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    notifReady
+                        ? Icons.check_circle_rounded
+                        : Icons.warning_amber_rounded,
+                    size: 20,
+                    color: notifReady ? AppColors.success : AppColors.warning,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      notifReady
+                          ? t.translate('onboarding.ios.statusReady')
+                          : t.translate('onboarding.ios.statusDisabled'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: notifReady
+                            ? AppColors.success
+                            : (isDark
+                                  ? AppColors.onSurfaceDark
+                                  : AppColors.onSurfaceLight),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Divider(height: 1),
@@ -814,6 +842,40 @@ class _OnboardingSetupScreenState extends State<OnboardingSetupScreen>
     required Color primaryColor,
     required Color secondaryText,
   }) {
+    final iosNeedsNotifications = _isIos && (!_loaded || !_recommendedComplete);
+
+    if (iosNeedsNotifications) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ElevatedButton.icon(
+              key: const ValueKey('onboarding_ios_enable_notif_btn'),
+              onPressed: _busy ? null : _handleEnableNotifications,
+              icon: const Icon(Icons.notifications_active_outlined, size: 20),
+              label: Text(t.translate('onboarding.enableNotifications')),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              key: const ValueKey('onboarding_skip_btn'),
+              onPressed: _finish,
+              child: Text(
+                widget.isFirstRun
+                    ? t.translate('onboarding.skipForNow')
+                    : t.translate('common.done'),
+                style: TextStyle(color: secondaryText),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final primaryLabel = !widget.isFirstRun
         ? t.translate('common.done')
         : (_loaded && _recommendedComplete

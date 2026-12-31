@@ -322,7 +322,10 @@
     "onboarding.ios.tipFocusDesc": "If you use Focus mode, allow ekaTimer notifications so your bell is never silenced.",
     "onboarding.getStarted": "Get Started",
     "onboarding.allSet": "All Set — Get Started",
-    "onboarding.skipForNow": "Skip for now"
+    "onboarding.skipForNow": "Skip for now",
+    "onboarding.ios.statusReady": "Notifications & alarm ready",
+    "onboarding.ios.statusDisabled": "Notifications disabled — alarm may not ring",
+    "onboarding.openSetup": "Set Up"
   },
   "vi": {
     "app.title": "ekaTimer",
@@ -647,7 +650,10 @@
     "onboarding.ios.tipFocusDesc": "Nếu dùng chế độ Tập trung, hãy cho phép thông báo từ ekaTimer để chuông không bị tắt tiếng.",
     "onboarding.getStarted": "Bắt đầu",
     "onboarding.allSet": "Đã sẵn sàng — Bắt đầu",
-    "onboarding.skipForNow": "Bỏ qua lúc này"
+    "onboarding.skipForNow": "Bỏ qua lúc này",
+    "onboarding.ios.statusReady": "Thông báo & chuông báo đã sẵn sàng",
+    "onboarding.ios.statusDisabled": "Thông báo đang tắt — chuông có thể không kêu",
+    "onboarding.openSetup": "Thiết lập"
   },
   "de": {
     "app.title": "ekaTimer",
@@ -972,7 +978,10 @@
     "onboarding.ios.tipFocusDesc": "Erlaube ekaTimer im Fokus-Modus, damit deine Glocke nicht stummgeschaltet wird.",
     "onboarding.getStarted": "Loslegen",
     "onboarding.allSet": "Alles bereit — Loslegen",
-    "onboarding.skipForNow": "Vorerst überspringen"
+    "onboarding.skipForNow": "Vorerst überspringen",
+    "onboarding.ios.statusReady": "Benachrichtigungen & Alarm bereit",
+    "onboarding.ios.statusDisabled": "Benachrichtigungen deaktiviert — Alarm klingelt evtl. nicht",
+    "onboarding.openSetup": "Einrichten"
   },
   "my": {
     "app.title": "ekaTimer",
@@ -1297,7 +1306,10 @@
     "onboarding.ios.tipFocusDesc": "Focus မုဒ်သုံးပါက ခေါင်းလောင်းသံ မပျောက်စေရန် ekaTimer အသိပေးချက်ကို ခွင့်ပြုထားပါ။",
     "onboarding.getStarted": "စတင်မည်",
     "onboarding.allSet": "အားလုံးအဆင်သင့် — စတင်မည်",
-    "onboarding.skipForNow": "လောလောဆယ် ကျော်သွားမည်"
+    "onboarding.skipForNow": "လောလောဆယ် ကျော်သွားမည်",
+    "onboarding.ios.statusReady": "အသိပေးချက်နှင့် နှိုးစက် အသင့်ဖြစ်ပါပြီ",
+    "onboarding.ios.statusDisabled": "အသိပေးချက် ပိတ်ထားသည် — နှိုးစက်မမြည်နိုင်ပါ",
+    "onboarding.openSetup": "ပြင်ဆင်ရန်"
   },
   "si": {
     "app.title": "ekaTimer",
@@ -1622,7 +1634,10 @@
     "onboarding.ios.tipFocusDesc": "ඔබ Focus මාදිලිය භාවිතා කරන්නේ නම්, සීනුව නිහඬ නොවීමට ekaTimer දැනුම්දීම් වලට ඉඩ දෙන්න.",
     "onboarding.getStarted": "ආරම්භ කරන්න",
     "onboarding.allSet": "සියල්ල සූදානම් — ආරම්භ කරන්න",
-    "onboarding.skipForNow": "දැනට මඟ හරින්න"
+    "onboarding.skipForNow": "දැනට මඟ හරින්න",
+    "onboarding.ios.statusReady": "දැනුම්දීම් සහ එලාම් සූදානම්",
+    "onboarding.ios.statusDisabled": "දැනුම්දීම් අක්‍රියයි — එලාම් නාද නොවිය හැක",
+    "onboarding.openSetup": "සකසන්න"
   },
   "id": {
     "app.title": "ekaTimer",
@@ -1947,7 +1962,10 @@
     "onboarding.ios.tipFocusDesc": "Jika menggunakan mode Fokus, izinkan notifikasi ekaTimer agar lonceng tidak dibisukan.",
     "onboarding.getStarted": "Mulai",
     "onboarding.allSet": "Siap — Mulai",
-    "onboarding.skipForNow": "Lewati dulu"
+    "onboarding.skipForNow": "Lewati dulu",
+    "onboarding.ios.statusReady": "Notifikasi & alarm siap",
+    "onboarding.ios.statusDisabled": "Notifikasi nonaktif — alarm mungkin tidak berbunyi",
+    "onboarding.openSetup": "Siapkan"
   },
   "zh": {
     "app.title": "ekaTimer",
@@ -2272,7 +2290,10 @@
     "onboarding.ios.tipFocusDesc": "如果开启了专注模式，请允许 ekaTimer 通知，以免铃声被静音。",
     "onboarding.getStarted": "开始使用",
     "onboarding.allSet": "全部就绪 — 开始使用",
-    "onboarding.skipForNow": "暂时跳过"
+    "onboarding.skipForNow": "暂时跳过",
+    "onboarding.ios.statusReady": "通知与闹钟已就绪",
+    "onboarding.ios.statusDisabled": "通知已关闭 — 结束铃声可能无法响起",
+    "onboarding.openSetup": "去设置"
   },
   "th": {
     "app.title": "ekaTimer",
@@ -2597,7 +2618,10 @@
     "onboarding.ios.tipFocusDesc": "หากใช้โหมดโฟกัส โปรดอนุญาตการแจ้งเตือนของ ekaTimer เพื่อไม่ให้เสียงระฆังถูกปิด",
     "onboarding.getStarted": "เริ่มต้นใช้งาน",
     "onboarding.allSet": "พร้อมแล้ว — เริ่มต้นใช้งาน",
-    "onboarding.skipForNow": "ข้ามไปก่อน"
+    "onboarding.skipForNow": "ข้ามไปก่อน",
+    "onboarding.ios.statusReady": "การแจ้งเตือนและเสียงระฆังพร้อมใช้งาน",
+    "onboarding.ios.statusDisabled": "ปิดการแจ้งเตือนอยู่ — เสียงระฆังอาจไม่ดัง",
+    "onboarding.openSetup": "ตั้งค่า"
   },
   "hi": {
     "app.title": "ekaTimer",
@@ -2922,7 +2946,10 @@
     "onboarding.ios.tipFocusDesc": "यदि आप फोकस मोड उपयोग करते हैं, तो ekaTimer की सूचनाओं की अनुमति दें।",
     "onboarding.getStarted": "शुरू करें",
     "onboarding.allSet": "सब तैयार — शुरू करें",
-    "onboarding.skipForNow": "अभी छोड़ें"
+    "onboarding.skipForNow": "अभी छोड़ें",
+    "onboarding.ios.statusReady": "सूचनाएं और अलार्म तैयार हैं",
+    "onboarding.ios.statusDisabled": "सूचनाएं बंद हैं — अलार्म शायद न बजे",
+    "onboarding.openSetup": "सेटअप करें"
   },
   "ne": {
     "app.title": "ekaTimer",
@@ -3247,7 +3274,10 @@
     "onboarding.ios.tipFocusDesc": "फोकस मोड प्रयोग गर्नुहुन्छ भने घण्टी नरोकिन ekaTimer सूचना अनुमति दिनुहोस्।",
     "onboarding.getStarted": "सुरु गर्नुहोस्",
     "onboarding.allSet": "सबै तयार — सुरु गर्नुहोस्",
-    "onboarding.skipForNow": "अहिलेको लागि छोड्नुहोस्"
+    "onboarding.skipForNow": "अहिलेको लागि छोड्नुहोस्",
+    "onboarding.ios.statusReady": "सूचना र अलार्म तयार छन्",
+    "onboarding.ios.statusDisabled": "सूचना बन्द छ — अलार्म नबज्न सक्छ",
+    "onboarding.openSetup": "सेटअप गर्नुहोस्"
   },
   "ko": {
     "app.title": "ekaTimer",
@@ -3572,7 +3602,10 @@
     "onboarding.ios.tipFocusDesc": "집중 모드를 사용 중이라면 종소리가 꺼지지 않도록 ekaTimer 알림을 허용해 주세요.",
     "onboarding.getStarted": "시작하기",
     "onboarding.allSet": "준비 완료 — 시작하기",
-    "onboarding.skipForNow": "나중에 하기"
+    "onboarding.skipForNow": "나중에 하기",
+    "onboarding.ios.statusReady": "알림 및 알람 준비 완료",
+    "onboarding.ios.statusDisabled": "알림이 꺼져 있음 — 알람이 울리지 않을 수 있음",
+    "onboarding.openSetup": "설정하기"
   },
   "ja": {
     "app.title": "ekaTimer",
@@ -3897,7 +3930,10 @@
     "onboarding.ios.tipFocusDesc": "集中モードを使う場合は、ベルが消音されないよう ekaTimer の通知を許可してください。",
     "onboarding.getStarted": "はじめる",
     "onboarding.allSet": "準備完了 — はじめる",
-    "onboarding.skipForNow": "今はスキップ"
+    "onboarding.skipForNow": "今はスキップ",
+    "onboarding.ios.statusReady": "通知とアラームの準備完了",
+    "onboarding.ios.statusDisabled": "通知がオフです — 終了ベルが鳴らない場合があります",
+    "onboarding.openSetup": "設定する"
   },
   "km": {
     "app.title": "ekaTimer",
@@ -4222,7 +4258,10 @@
     "onboarding.ios.tipFocusDesc": "បើប្រើមុខងារ Focus សូមអនុញ្ញាតការជូនដំណឹងរបស់ ekaTimer ដើម្បីកុំឱ្យស្ងាត់សំឡេងជួង។",
     "onboarding.getStarted": "ចាប់ផ្តើម",
     "onboarding.allSet": "រួចរាល់ — ចាប់ផ្តើម",
-    "onboarding.skipForNow": "រំលងសិន"
+    "onboarding.skipForNow": "រំលងសិន",
+    "onboarding.ios.statusReady": "ការជូនដំណឹង និងម៉ោងរោទ៍រួចរាល់",
+    "onboarding.ios.statusDisabled": "បានបិទការជូនដំណឹង — ម៉ោងរោទ៍អាចមិនរោទ៍",
+    "onboarding.openSetup": "រៀបចំ"
   },
   "ru": {
     "app.title": "ekaTimer",
@@ -4547,7 +4586,10 @@
     "onboarding.ios.tipFocusDesc": "Если используете Фокусирование, разрешите уведомления от ekaTimer, чтобы сигнал не заглушался.",
     "onboarding.getStarted": "Начать",
     "onboarding.allSet": "Всё готово — Начать",
-    "onboarding.skipForNow": "Пропустить"
+    "onboarding.skipForNow": "Пропустить",
+    "onboarding.ios.statusReady": "Уведомления и будильник готовы",
+    "onboarding.ios.statusDisabled": "Уведомления отключены — сигнал может не сработать",
+    "onboarding.openSetup": "Настроить"
   },
   "lo": {
     "app.title": "ekaTimer",
@@ -4872,6 +4914,9 @@
     "onboarding.ios.tipFocusDesc": "ຖ້າໃຊ້ໂໝດ Focus ກະລຸນາອະນຸຍາດການແຈ້ງເຕືອນຂອງ ekaTimer ເພື່ອບໍ່ໃຫ້ສຽງລະຄັງຖືກປິດ.",
     "onboarding.getStarted": "ເລີ່ມຕົ້ນ",
     "onboarding.allSet": "ພ້ອມແລ້ວ — ເລີ່ມຕົ້ນ",
-    "onboarding.skipForNow": "ຂ້າມໄປກ່ອນ"
+    "onboarding.skipForNow": "ຂ້າມໄປກ່ອນ",
+    "onboarding.ios.statusReady": "ການແຈ້ງເຕືອນ ແລະ ສຽງປຸກພ້ອມແລ້ວ",
+    "onboarding.ios.statusDisabled": "ປິດການແຈ້ງເຕືອນຢູ່ — ສຽງປຸກອາດບໍ່ດັງ",
+    "onboarding.openSetup": "ຕັ້ງຄ່າ"
   }
 }

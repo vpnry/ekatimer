@@ -8,6 +8,7 @@ import '../services/background_settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/colors.dart';
+import 'onboarding_setup_screen.dart';
 
 class AlarmHelpScreen extends StatefulWidget {
   const AlarmHelpScreen({super.key});
@@ -590,11 +591,28 @@ class _AlarmHelpScreenState extends State<AlarmHelpScreen>
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.only(left: 32),
-              child: ActionChip(
-                avatar: const Icon(Icons.settings_outlined, size: 18),
-                label: Text(t.translate('alarmHelp.iosNotif.openSettings')),
-                onPressed: () => BackgroundSettingsService.openAppSettings(),
-              ),
+              child: hasWarning
+                  ? ActionChip(
+                      avatar: const Icon(Icons.checklist_rounded, size: 18),
+                      label: Text(t.translate('onboarding.openSetup')),
+                      onPressed: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const OnboardingSetupScreen(isFirstRun: false),
+                          ),
+                        );
+                        if (mounted) {
+                          await _checkStatuses();
+                        }
+                      },
+                    )
+                  : ActionChip(
+                      avatar: const Icon(Icons.settings_outlined, size: 18),
+                      label: Text(t.translate('alarmHelp.iosNotif.openSettings')),
+                      onPressed: () =>
+                          BackgroundSettingsService.openAppSettings(),
+                    ),
             ),
           ],
         ),

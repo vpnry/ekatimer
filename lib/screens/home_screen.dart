@@ -583,9 +583,20 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
               ),
             ),
             TextButton(
-              onPressed: () => BackgroundSettingsService.openAppSettings(),
+              key: const ValueKey('home_ios_setup_btn'),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const OnboardingSetupScreen(isFirstRun: false),
+                  ),
+                );
+                if (mounted) {
+                  await _refreshAlarmEnvironmentStatus();
+                }
+              },
               child: Text(
-                t.translate('alarmHelp.iosNotif.openSettings'),
+                t.translate('onboarding.openSetup'),
                 style: const TextStyle(fontSize: 12),
               ),
             ),

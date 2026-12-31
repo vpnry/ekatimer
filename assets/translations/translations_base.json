@@ -322,7 +322,10 @@
     "onboarding.ios.tipFocusDesc": "If you use Focus mode, allow ekaTimer notifications so your bell is never silenced.",
     "onboarding.getStarted": "Get Started",
     "onboarding.allSet": "All Set — Get Started",
-    "onboarding.skipForNow": "Skip for now"
+    "onboarding.skipForNow": "Skip for now",
+    "onboarding.ios.statusReady": "Notifications & alarm ready",
+    "onboarding.ios.statusDisabled": "Notifications disabled — alarm may not ring",
+    "onboarding.openSetup": "Set Up"
   },
   "vi": {},
   "de": {},

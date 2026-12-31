@@ -492,6 +492,9 @@ void main() {
           'onboarding.exactAlarm.title',
           'onboarding.dnd.title',
           'onboarding.skipForNow',
+          'onboarding.ios.statusReady',
+          'onboarding.ios.statusDisabled',
+          'onboarding.openSetup',
         ]),
       );
       expect(
