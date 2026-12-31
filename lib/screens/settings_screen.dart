@@ -17,6 +17,7 @@ import '../theme/app_theme.dart';
 import '../widgets/sound_picker.dart';
 import '../widgets/vibration_picker.dart';
 import '../utils/constants.dart';
+import 'onboarding_setup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -464,6 +465,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildSectionHeader(context, t.translate('settings.about')),
             _buildListTile(
               context,
+              key: const ValueKey('settings_setup_checklist_tile'),
+              icon: Icons.checklist_rounded,
+              title: t.translate('onboarding.settingsTitle'),
+              subtitle: t.translate('onboarding.settingsSubtitle'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const OnboardingSetupScreen(isFirstRun: false),
+                ),
+              ),
+            ),
+            _buildListTile(
+              context,
               icon: Icons.info_outline,
               title: AppConstants.appName,
               subtitle: 'Version ${AppConstants.appVersion}',
@@ -532,6 +545,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildListTile(
     BuildContext context, {
+    Key? key,
     required IconData icon,
     required String title,
     String? subtitle,
@@ -543,6 +557,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool isLargeText = textScale > 1.15;
 
     return ListTile(
+      key: key,
       leading: Icon(icon),
       title: Text(title),
       subtitle: (subtitle != null || (isLargeText && trailing != null))

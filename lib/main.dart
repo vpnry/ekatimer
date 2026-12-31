@@ -9,6 +9,7 @@ import 'services/audio_service.dart';
 import 'services/vibration_service.dart';
 import 'services/notification_service.dart';
 import 'services/alarm_service.dart';
+import 'services/persistence_service.dart';
 import 'services/widget_data_service.dart';
 import 'app.dart';
 
@@ -21,8 +22,12 @@ void main() async {
   await NotificationService().init();
   await AlarmService().init();
 
-  // Request notification permission on startup
-  await _requestPermissions();
+  // Defer first-run OS permission prompts to the calm Onboarding Setup Checklist
+  // so users understand why each setting is requested before seeing system dialogs.
+  final onboardingDone = await PersistenceService.isOnboardingCompleted();
+  if (onboardingDone) {
+    await _requestPermissions();
+  }
 
   // Initialize widget data service for home screen / lock screen widgets
   await WidgetDataService.initialize();

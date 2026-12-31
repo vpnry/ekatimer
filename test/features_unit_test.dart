@@ -481,6 +481,17 @@ void main() {
           'stats.copyCsv',
           'stats.copiedCsv',
           'stats.exportCsv',
+          'meditation.dimDontLock',
+          'meditation.tapToWake',
+          'common.done',
+          'onboarding.settingsTitle',
+          'onboarding.title',
+          'onboarding.ios.title',
+          'onboarding.notifications.title',
+          'onboarding.battery.title',
+          'onboarding.exactAlarm.title',
+          'onboarding.dnd.title',
+          'onboarding.skipForNow',
         ]),
       );
       expect(
@@ -566,6 +577,18 @@ void main() {
       expect(reloaded.showQuotes, isTrue);
       final afterReEnable = await PersistenceService.loadSettings();
       expect(afterReEnable.showQuotes, isTrue);
+    });
+  });
+
+  group('Onboarding setup persistence', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('PersistenceService defaults onboardingCompleted to false and persists true', () async {
+      expect(await PersistenceService.isOnboardingCompleted(), isFalse);
+      await PersistenceService.setOnboardingCompleted(true);
+      expect(await PersistenceService.isOnboardingCompleted(), isTrue);
     });
   });
 }

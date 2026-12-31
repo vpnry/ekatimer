@@ -12,8 +12,10 @@ import 'package:ekatimer/screens/alarm_help_screen.dart';
 import 'package:ekatimer/screens/complete_screen.dart';
 import 'package:ekatimer/screens/home_screen.dart';
 import 'package:ekatimer/screens/meditation_screen.dart';
+import 'package:ekatimer/screens/onboarding_setup_screen.dart';
 import 'package:ekatimer/screens/settings_screen.dart';
 import 'package:ekatimer/screens/stats_screen.dart';
+import 'package:ekatimer/services/persistence_service.dart';
 import 'package:ekatimer/services/translation_service.dart';
 import 'package:ekatimer/theme/app_theme.dart';
 import 'package:ekatimer/theme/colors.dart';
@@ -1332,6 +1334,56 @@ void main() {
       expect(find.text('Equanimity'), findsOneWidget);
     });
 
+    testWidgets('MeditationScreen auto-dim overlay shows do-not-lock text above icon and power-button guidance below without overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final timer = TimerProvider();
+      addTearDown(timer.dispose);
+      timer.configure(
+        mode: TimerMode.timed,
+        durationMinutes: 15,
+      );
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            child: const MeditationScreen(),
+            translations: translations,
+            timerProvider: timer,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final titleFinder = find.byKey(const ValueKey('meditation_dim_title'));
+      final iconFinder = find.byKey(const ValueKey('meditation_dim_icon'));
+      final subtitleFinder = find.byKey(const ValueKey('meditation_dim_subtitle'));
+
+      expect(titleFinder, findsOneWidget);
+      expect(iconFinder, findsOneWidget);
+      expect(subtitleFinder, findsOneWidget);
+      expect(find.text('Do not lock the screen yourself'), findsOneWidget);
+      expect(
+        find.text(
+          "Do not press the power button.\nThe screen will turn off after your device's Auto-Lock timeout.",
+        ),
+        findsOneWidget,
+      );
+
+      final titleRect = tester.getRect(titleFinder);
+      final iconRect = tester.getRect(iconFinder);
+      final subtitleRect = tester.getRect(subtitleFinder);
+      expect(titleRect.bottom, lessThan(iconRect.top));
+      expect(iconRect.bottom, lessThan(subtitleRect.top));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('HomeScreen keeps Play button fully visible without scrolling on compact and standard phones', (tester) async {
       addTearDown(tester.view.reset);
       final viewports = <({Size size, FakeViewPadding padding, double textScale})>[
@@ -1655,6 +1707,233 @@ void main() {
       await tester.tap(toggleFinder);
       await tester.pumpAndSettle();
       expect(settings.showQuotes, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Onboarding Setup Checklist (Android & iOS)', () {
+    testWidgets('Android renders full 4-item live checklist, updates on enable, persists completion, and fits 320px + 1.8x', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var status = const OnboardingSetupStatus(
+        notificationsEnabled: false,
+        batteryUnrestricted: false,
+        exactAlarmGranted: false,
+        dndPolicyGranted: false,
+      );
+      var completedCalled = false;
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          translations: translations,
+          themeMode: ThemeMode.dark,
+          child: OnboardingSetupScreen(
+            isFirstRun: true,
+            platformOverride: TargetPlatform.android,
+            statusLoader: () async => status,
+            onEnableNotifications: () async {
+              status = OnboardingSetupStatus(
+                notificationsEnabled: true,
+                batteryUnrestricted: status.batteryUnrestricted,
+                exactAlarmGranted: status.exactAlarmGranted,
+                dndPolicyGranted: status.dndPolicyGranted,
+              );
+            },
+            onEnableBattery: () async {
+              status = OnboardingSetupStatus(
+                notificationsEnabled: status.notificationsEnabled,
+                batteryUnrestricted: true,
+                exactAlarmGranted: status.exactAlarmGranted,
+                dndPolicyGranted: status.dndPolicyGranted,
+              );
+            },
+            onEnableExactAlarm: () async {
+              status = OnboardingSetupStatus(
+                notificationsEnabled: status.notificationsEnabled,
+                batteryUnrestricted: status.batteryUnrestricted,
+                exactAlarmGranted: true,
+                dndPolicyGranted: status.dndPolicyGranted,
+              );
+            },
+            onEnableDnd: () async {
+              status = OnboardingSetupStatus(
+                notificationsEnabled: status.notificationsEnabled,
+                batteryUnrestricted: status.batteryUnrestricted,
+                exactAlarmGranted: status.exactAlarmGranted,
+                dndPolicyGranted: true,
+              );
+            },
+            onCompleted: () => completedCalled = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('onboarding_android_checklist')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_android_notifications')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_android_battery')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_android_exact_alarm')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_android_dnd')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_ios_card')), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsOneWidget);
+      expect(find.text('Optional'), findsOneWidget);
+
+      // Enable the 3 recommended items
+      for (final cardKey in const [
+        ValueKey('onboarding_android_notifications'),
+        ValueKey('onboarding_android_battery'),
+        ValueKey('onboarding_android_exact_alarm'),
+      ]) {
+        final btn = find.descendant(
+          of: find.byKey(cardKey),
+          matching: find.text('Enable'),
+        );
+        await tester.ensureVisible(btn);
+        await tester.pumpAndSettle();
+        await tester.tap(btn);
+        await tester.pumpAndSettle();
+      }
+
+      // All recommended items enabled -> primary CTA flips to All Set and Skip hides
+      expect(find.text('All Set — Get Started'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsNothing);
+
+      // Complete onboarding -> persists flag and invokes callback
+      await tester.tap(find.byKey(const ValueKey('onboarding_continue_btn')));
+      await tester.pumpAndSettle();
+      expect(completedCalled, isTrue);
+      expect(await PersistenceService.isOnboardingCompleted(), isTrue);
+
+      // Narrow 320px + 1.8x font scale renders Android checklist with zero overflow
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            translations: translations,
+            themeMode: ThemeMode.dark,
+            child: OnboardingSetupScreen(
+              isFirstRun: true,
+              platformOverride: TargetPlatform.android,
+              statusLoader: () async => const OnboardingSetupStatus(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('iOS renders lightweight 1-card setup, supports Skip and Enable, and fits 320px + 1.8x', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var iosStatus = const OnboardingSetupStatus(
+        notificationsEnabled: false,
+        iosSoundEnabled: true,
+      );
+      var completedCalled = false;
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          translations: translations,
+          themeMode: ThemeMode.light,
+          child: OnboardingSetupScreen(
+            isFirstRun: true,
+            platformOverride: TargetPlatform.iOS,
+            statusLoader: () async => iosStatus,
+            onEnableNotifications: () async {
+              iosStatus = const OnboardingSetupStatus(
+                notificationsEnabled: true,
+                iosSoundEnabled: true,
+              );
+            },
+            onCompleted: () => completedCalled = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('onboarding_ios_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_android_checklist')), findsNothing);
+      expect(find.text('Ready for Peaceful Sits'), findsOneWidget);
+      expect(find.text('Let Auto-Lock turn off your screen'), findsOneWidget);
+      expect(find.text('Focus & Silent Mode'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('onboarding_ios_enable_notif_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enabled'), findsOneWidget);
+      expect(find.text('All Set — Get Started'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_skip_btn')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('onboarding_continue_btn')));
+      await tester.pumpAndSettle();
+      expect(completedCalled, isTrue);
+      expect(await PersistenceService.isOnboardingCompleted(), isTrue);
+
+      // Narrow 320px + 1.8x font scale renders iOS card cleanly
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.8),
+          ),
+          child: await _wrapApp(
+            translations: translations,
+            themeMode: ThemeMode.dark,
+            child: OnboardingSetupScreen(
+              isFirstRun: true,
+              platformOverride: TargetPlatform.iOS,
+              statusLoader: () async => const OnboardingSetupStatus(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SettingsScreen opens Alarm & Setup Checklist in re-open mode', (tester) async {
+      final settings = SettingsProvider();
+      addTearDown(settings.dispose);
+      await settings.loadSettings();
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          child: const SettingsScreen(),
+          translations: translations,
+          settingsProvider: settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tileFinder = find.byKey(const ValueKey('settings_setup_checklist_tile'));
+      await tester.scrollUntilVisible(
+        tileFinder,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tileFinder, findsOneWidget);
+
+      await tester.tap(tileFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnboardingSetupScreen), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

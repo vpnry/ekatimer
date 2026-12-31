@@ -111,6 +111,14 @@ class PersistenceService {
   static Future<void> setShowQuotes(bool enabled) async =>
       saveBool(AppConstants.prefShowQuotes, enabled);
 
+  static Future<bool> isOnboardingCompleted() async {
+    final p = await prefs;
+    return p.getBool(AppConstants.prefOnboardingCompleted) ?? false;
+  }
+
+  static Future<void> setOnboardingCompleted(bool completed) async =>
+      saveBool(AppConstants.prefOnboardingCompleted, completed);
+
   static Future<void> saveUserQuotes(String quotesJson) async =>
       saveString(AppConstants.prefUserQuotes, quotesJson);
 

@@ -1,70 +1,47 @@
-**ekaTimer — Your peaceful meditation companion**
+ekaTimer — Find your stillness, one breath at a time.
 
-ekaTimer is a beautifully designed, full-featured meditation timer built for both beginners and experienced meditators. With support for multiple timer modes, rich sound options, haptic feedback, and detailed session tracking, ekaTimer helps you build and maintain a consistent meditation practice.
+1. ekaTimer — Your peaceful, distraction-free meditation companion
 
-**🕰️ Three Timer Modes**
+ekaTimer is a calm, thoughtfully crafted meditation timer designed for both beginners and dedicated practitioners. With flexible timer modes, authentic meditation bells, customizable presets, calendar and trend statistics, CSV import/export, and home screen widgets, ekaTimer supports a steady daily practice without clutter or distractions.
 
-- **Timed:** Set a precise duration from 1 minute to 10 hours. Choose from quick presets (1h, 1.5h, 2h, 3h), recently used durations, or use the slider for fine-grained control.
-- **End At:** Set the timer to end at a specific time of day. Perfect for morning or evening practice sessions.
-- **Unlimited:** Meditate freely without any time limit. The timer runs indefinitely until you choose to stop.
+2. 🕰️ Three Timer Modes
+• Timed: Start quickly with customizable duration presets (1h, 1.5h, 2h, 3h — add as many custom presets as you need) and recently used durations.
+• End At: Scroll smoothly through endless hour and minute wheels to finish at an exact time of day.
+• Unlimited: Meditate freely without a time limit until you choose to end your session.
+• Optional Session Name & Rating: Give your sitting a focus or intention before you begin, then record a 1–5 star rating and reflection notes afterward.
 
-**🔔 Rich Audio & Haptic Feedback**
+3. 🔔 Authentic Sounds & Haptic Feedback
+• 8 calming meditation sounds: Sādhu, Bowl, Three Bowl, Strong Bowl, Gong, Garden Bird, Bell, and Watch
+• Independent start, end, and interval sound selection with custom volume control (0–100%)
+• Mindfulness interval bells and vibration reminders (1–60 minutes)
+• 5 haptic patterns: None, Short, Medium, Long, and Double
+• Built-in alarm & Do Not Disturb guidance so your ending bell rings reliably
 
-- 6 hand-picked meditation sounds: Bell, Bowl, Strong Bowl, Garden Bird, Gong, and Watch
-- Configurable volume control (0–100%)
-- Interval bells and mindfulness chimes at custom intervals (1–60 minutes)
-- 5 vibration patterns: None, Short, Medium, Long, Double
-- Sounds and vibrations play at session start, end, and during interval markers
+4. 📊 Detailed Statistics & Calendar View
+• Overview: Track total sessions, total meditation time, average session duration, current streak, best streak, and period totals
+• Calendar Mode: See your active days and daily meditation time at a glance on a monthly calendar, and tap any day to review its sessions
+• Weekly, Monthly & Yearly Charts: Clear bar charts paired with easy-to-read period breakdowns across weeks, months, and years
+• Session History & CSV Export: Filter by date range, edit past sessions, copy summaries as Text or CSV, and import or export your full history as CSV
 
-**📊 Comprehensive Session Tracking**
+5. 🎨 Calm, Accessible Design
+• Minimalist zen-inspired palette with full Light, Dark, and System theme support
+• Animated circular timer with gentle pulse and distraction-free landscape/portrait layouts
+• Gentle auto-dim screen shield that lets your device's Auto-Lock turn the screen off naturally
+• Optional mindful quotes after each session (add your own custom quotes, or hide quotes completely)
 
-- Automatic session history saved securely to your device
-- Current streak and longest streak tracking to keep you motivated
-- Detailed statistics: total sessions, total meditation time, average session duration
-- Daily, weekly, and monthly meditation summaries
-- Beautiful bar charts for weekly and monthly trends
+🔧 Customizable to Your Practice
+• Preparation delay before starting (0–60 seconds) with tap-to-skip
+• Screen control options: Stay On, Dim, or Device Auto-Lock
+• Fully customizable preset buttons and default timer mode
+• Available in 15 languages: English, Vietnamese, Burmese, Sinhala, German, Indonesian, Chinese, Thai, Hindi, Nepali, Korean, Japanese, Khmer, Russian, and Lao
 
-**🎨 Beautiful Design**
+📱 Home Screen Widgets & Daily Reminders
+• Launch End At, 15m, 30m, 1h, 1.5h, 2h, 2.5h, 3h, 3.5h, 4h, or Unlimited sessions straight from your home screen
+• Set a gentle daily reminder notification at any time that fits your schedule
 
-- Zen-inspired color palette with calming teal and warm accent tones
-- Full light and dark theme support (auto, light, dark)
-- Smooth animations, fade transitions, and pulse effects
-- Gradient backgrounds that create a serene meditation atmosphere
-- Animated circular timer display with progress arc
+🔒 Private, Offline & Open Source
+• 100% offline — your meditation logs stay privately on your device
+• No accounts, no ads, no subscriptions, and no tracking
+• Free and open-source software (GPLv3), inspired by Meditation Assistant by Trevor Slocum
 
-**🔧 Customizable to Your Practice**
-
-- Delay before session starts (0–60 seconds), with tap-to-skip
-- Screen behavior: Stay On, Dim, or Normal during meditation
-- Default timer mode and duration preferences
-- Edit your fixed-hour preset buttons (customize the 4 quick-start options)
-- Language support: English, Vietnamese, Burmese, Sinhala, German, Indonesian, Chinese, Thai, Hindi, Nepali, Korean, Japanese, Khmer, Russian, Lao
-
-**📱 Home Screen Widgets**
-
-Quick-start your meditation right from your home screen with dedicated Android widgets for 15m, 30m, 1h, 1.5h, 2h, 2.5h, 3h, 3.5h, 4h, End At, and Unlimited modes.
-
-**⏰ Daily Reminders**
-
-Set a daily reminder notification to never miss your practice. Configurable to any time that suits your schedule.
-
-**🔒 Privacy First**
-
-Your meditation data stays on your device. No accounts, no sign-ups, no data collection. ekaTimer works completely offline.
-
-**📜 Open Source**
-
-ekaTimer is free and open-source software licensed under GPLv3. Inspired by Meditation Assistant by Trevor Slocum.
-
----
-
-**Permissions:**
-
-- Wake lock: Keeps your screen on during meditation
-- Vibrate: Provides haptic feedback for timer events
-- Notifications: For daily meditation reminders
-- Exact alarms: For precise timer scheduling
-
----
-
-**ekaTimer — Find your stillness, one breath at a time.**
+ekaTimer — Find your stillness, one breath at a time.

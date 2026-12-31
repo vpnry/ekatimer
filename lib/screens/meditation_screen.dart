@@ -113,10 +113,19 @@ class _MeditationScreenState extends State<MeditationScreen>
   }
 
   /// Safe translation helper returning local fallback if key is missing
+  String _getDimDontLockText(TranslationService t) {
+    final translated = t.translate('meditation.dimDontLock');
+    if (translated == 'meditation.dimDontLock') {
+      return 'Do not lock the screen yourself';
+    }
+    return translated;
+  }
+
+  /// Safe translation helper returning local fallback if key is missing
   String _getTapToWakeText(TranslationService t) {
     final translated = t.translate('meditation.tapToWake');
     if (translated == 'meditation.tapToWake') {
-      return 'Screen is dim now,\nthen turn off based on your device settings';
+      return "Do not press the power button.\nThe screen will turn off after your device's Auto-Lock timeout.";
     }
     return translated;
   }
@@ -233,27 +242,75 @@ class _MeditationScreenState extends State<MeditationScreen>
                         child: AnimatedOpacity(
                           opacity: _isAutoDimmed ? 1.0 : 0.0,
                           duration: const Duration(milliseconds: 600),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.nights_stay_outlined,
-                                color: Colors.white.withValues(alpha: 0.3),
-                                size: 36,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 32,
+                              vertical: 24,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _getDimDontLockText(t),
+                                    key: const ValueKey('meditation_dim_title'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.62,
+                                      ),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: 0.3,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Container(
+                                    key: const ValueKey('meditation_dim_icon'),
+                                    width: 64,
+                                    height: 64,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.nights_stay_outlined,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.50,
+                                      ),
+                                      size: 28,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Text(
+                                    _getTapToWakeText(t),
+                                    key: const ValueKey(
+                                      'meditation_dim_subtitle',
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.44,
+                                      ),
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w300,
+                                      letterSpacing: 0.3,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _getTapToWakeText(t),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.3),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w300,
-                                  letterSpacing: 1.2,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -620,43 +677,55 @@ class _MeditationScreenState extends State<MeditationScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withAlpha(30),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              _modeLabel(t, timerProvider.timerMode).toUpperCase(),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1,
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withAlpha(30),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                _modeLabel(t, timerProvider.timerMode).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1,
+                ),
               ),
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _currentScreenControl == 'on'
-                    ? Icons.brightness_high
-                    : _currentScreenControl == 'dim'
-                    ? Icons.brightness_low
-                    : Icons.brightness_auto,
-                color: Theme.of(context).colorScheme.onSurface.withAlpha(120),
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                TimeUtils.formatTimeOfDay(DateTime.now()),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface.withAlpha(180),
-                  fontSize: 14,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _currentScreenControl == 'on'
+                      ? Icons.brightness_high
+                      : _currentScreenControl == 'dim'
+                      ? Icons.brightness_low
+                      : Icons.brightness_auto,
+                  color: Theme.of(context).colorScheme.onSurface.withAlpha(120),
+                  size: 16,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    TimeUtils.formatTimeOfDay(DateTime.now()),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color:
+                          Theme.of(context).colorScheme.onSurface.withAlpha(180),
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

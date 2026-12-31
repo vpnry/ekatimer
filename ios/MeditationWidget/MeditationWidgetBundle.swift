@@ -9,8 +9,8 @@ import SwiftUI
 @main
 struct MeditationWidgetBundle: WidgetBundle {
     var body: some Widget {
-        Meditation1HWidget()       // default (first in list = shown by default in picker)
-        MeditationEndAtWidget()
+        MeditationEndAtWidget()    // default (first in list = shown by default in picker)
+        Meditation1HWidget()
         Meditation15mWidget()
         Meditation30mWidget()
         Meditation1_5HWidget()

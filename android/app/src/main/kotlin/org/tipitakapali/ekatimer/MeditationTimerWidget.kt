@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.TypedValue
 import android.widget.RemoteViews
 
 /**
@@ -115,7 +116,7 @@ open class MeditationTimerWidget : AppWidgetProvider() {
         ),
         QUICK_START_END_AT(
             R.layout.widget_quickstart,
-            "End", "endAt", 0,
+            "End at", "endAt", 0,
             "Set an end-time meditation"
         ),
         QUICK_START_UNTIMED(
@@ -199,6 +200,11 @@ open class MeditationTimerWidget : AppWidgetProvider() {
 
         // Set the label on the shared quick-start layout
         views.setTextViewText(R.id.widget_action_label, config.actionLabel)
+        views.setTextViewTextSize(
+            R.id.widget_action_label,
+            TypedValue.COMPLEX_UNIT_SP,
+            if (config == WidgetConfig.QUICK_START_END_AT) 16f else 24f
+        )
 
         // Apply transparency – use android.R.color.transparent for the
         // background so the widget blends with the user's wallpaper.

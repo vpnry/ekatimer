@@ -20,6 +20,7 @@ import 'meditation_screen.dart';
 import 'stats_screen.dart';
 import 'settings_screen.dart';
 import 'alarm_help_screen.dart';
+import 'onboarding_setup_screen.dart';
 
 class MeditationHomeScreen extends StatefulWidget {
   const MeditationHomeScreen({super.key});
@@ -41,7 +42,7 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
   List<int> _fixedHourOptions = [60, 90, 120, 180];
   List<int> _recentDurations = [15, 30, 45, 60];
 
-  bool _batteryWarningShown = false;
+  bool _onboardingChecked = false;
 
   DndStatus _dndStatus = const DndStatus();
   IosAlarmStatus _iosAlarmStatus = const IosAlarmStatus();
@@ -75,7 +76,7 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
 
     _loadRecentDurations();
     _loadFixedHourPresets();
-    _checkBatteryOnStartup();
+    _checkFirstRunOnboarding();
     _cleanupAndCheckAlarmEnvironment();
   }
 
@@ -115,109 +116,26 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
     }
   }
 
-  Future<void> _checkBatteryOnStartup() async {
-    if (_batteryWarningShown || kIsWeb || !Platform.isAndroid) return;
+  Future<void> _checkFirstRunOnboarding() async {
+    if (_onboardingChecked || kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) {
+      return;
+    }
+    _onboardingChecked = true;
     await Future.delayed(Duration.zero);
     if (!mounted) return;
 
     try {
-      final ignored =
-          await BackgroundSettingsService.isBatteryOptimizationIgnored();
-      if (!mounted) return;
-      if (!ignored) {
-        _showBatteryWarningDialog();
+      final completed = await PersistenceService.isOnboardingCompleted();
+      if (!mounted || completed) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const OnboardingSetupScreen(isFirstRun: true),
+        ),
+      );
+      if (mounted) {
+        await _refreshAlarmEnvironmentStatus();
       }
     } catch (_) {}
-    _batteryWarningShown = true;
-  }
-
-  void _showBatteryWarningDialog() {
-    if (!mounted) return;
-    final t = TranslationService.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final secondaryColor = isDark
-        ? AppColors.onSurfaceVariantDark
-        : AppColors.textSecondaryLight;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withAlpha(20),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  'assets/images/launch_image.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Icon(
-                    Icons.nightlight_round,
-                    size: 52,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                t.translate('home.batteryWarning.title'),
-                textAlign: TextAlign.center,
-                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                t.translate('home.batteryWarning.desc'),
-                textAlign: TextAlign.center,
-                style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-                  color: secondaryColor,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    BackgroundSettingsService.requestIgnoreBatteryOptimization();
-                  },
-                  icon: const Icon(Icons.settings_rounded, size: 18),
-                  label: Text(t.translate('home.batteryWarning.fixNow')),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(
-                  t.translate('home.batteryWarning.later'),
-                  style: TextStyle(color: secondaryColor),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _loadRecentDurations() async {

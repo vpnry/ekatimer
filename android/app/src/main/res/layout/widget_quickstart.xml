@@ -16,6 +16,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
+        android:padding="4dp"
+        android:maxLines="2"
         android:fontFamily="sans-serif-medium"
         android:text="1H"
         android:textColor="?android:attr/textColorPrimary"

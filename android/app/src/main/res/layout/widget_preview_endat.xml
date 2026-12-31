@@ -15,10 +15,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center"
+        android:maxLines="2"
         android:fontFamily="sans-serif-medium"
-        android:text="End"
+        android:text="End at"
         android:textColor="?android:attr/textColorPrimary"
-        android:textSize="24sp"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
 </LinearLayout>
