@@ -1,6 +1,6 @@
 eka Timer — Find your stillness, one breath at a time.
 
-1. eka Timer — Your peaceful, distraction-free meditation companion
+1. 🪷 eka Timer — Your peaceful, distraction-free meditation companion
 
 eka Timer is a calm, thoughtfully crafted meditation timer designed for both beginners and dedicated practitioners. With flexible timer modes, authentic meditation bells, customizable presets, calendar and trend statistics, CSV import/export, and home screen widgets, eka Timer supports a steady daily practice without clutter or distractions.
 
@@ -29,17 +29,17 @@ eka Timer is a calm, thoughtfully crafted meditation timer designed for both beg
 • Gentle auto-dim screen shield that lets your device's Auto-Lock turn the screen off naturally
 • Optional mindful quotes after each session (add your own custom quotes, or hide quotes completely)
 
-🔧 Customizable to Your Practice
+6. 🔧 Customizable to Your Practice
 • Preparation delay before starting (0–60 seconds) with tap-to-skip
 • Screen control options: Stay On, Dim, or Device Auto-Lock
 • Fully customizable preset buttons and default timer mode
 • Available in 15 languages: English, Vietnamese, Burmese, Sinhala, German, Indonesian, Chinese, Thai, Hindi, Nepali, Korean, Japanese, Khmer, Russian, and Lao
 
-📱 Home Screen Widgets & Daily Reminders
+7. 📱 Home Screen Widgets & Daily Reminders
 • Launch End At, 15m, 30m, 1h, 1.5h, 2h, 2.5h, 3h, 3.5h, 4h, or Unlimited sessions straight from your home screen
 • Set a gentle daily reminder notification at any time that fits your schedule
 
-🔒 Private, Offline & Open Source
+8. 🔒 Private, Offline & Open Source
 • 100% offline — your meditation logs stay privately on your device
 • No accounts, no ads, no subscriptions, and no tracking
 • Free and open-source software (GPLv3), inspired by Meditation Assistant by Trevor Slocum
