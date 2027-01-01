@@ -67,7 +67,7 @@ class CsvDataService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'text/csv')],
-        subject: 'ekaTimer Session Data',
+        subject: 'eka Timer Session Data',
         sharePositionOrigin: sharePositionOrigin,
       ),
     );

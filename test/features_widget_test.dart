@@ -1382,6 +1382,25 @@ void main() {
       expect(titleRect.bottom, lessThan(iconRect.top));
       expect(iconRect.bottom, lessThan(subtitleRect.top));
       expect(tester.takeException(), isNull);
+
+      // Verify dim / auto-dim system status bar styles darken even in Light Mode
+      final autoDimStyle = meditationOverlayStyle(
+        isDark: false,
+        isAutoDimmed: true,
+        showDimOverlay: false,
+      );
+      expect(autoDimStyle.statusBarColor, Colors.black);
+      expect(autoDimStyle.statusBarIconBrightness, Brightness.light);
+      expect(autoDimStyle.systemNavigationBarColor, Colors.black);
+      expect(autoDimStyle.systemStatusBarContrastEnforced, isFalse);
+
+      final dimStyle = meditationOverlayStyle(
+        isDark: false,
+        isAutoDimmed: false,
+        showDimOverlay: true,
+      );
+      expect(dimStyle.statusBarColor, const Color(0x73000000));
+      expect(dimStyle.statusBarIconBrightness, Brightness.light);
     });
 
     testWidgets('HomeScreen keeps Play button fully visible without scrolling on compact and standard phones', (tester) async {
@@ -1526,6 +1545,7 @@ void main() {
 
     testWidgets('CompleteScreen shows quote when enabled and hides it when disabled', (tester) async {
       SharedPreferences.setMockInitialValues({
+        'show_quotes': true,
         'user_quotes': '["Custom mindfulness quote"]',
       });
       final settings = SettingsProvider();
@@ -1559,10 +1579,8 @@ void main() {
       expect(find.text('TipitakaPali.org'), findsNothing);
     });
 
-    testWidgets('CompleteScreen starting with showQuotes=false skips quote and loads it if re-enabled', (tester) async {
-      SharedPreferences.setMockInitialValues({
-        'show_quotes': false,
-      });
+    testWidgets('CompleteScreen starting with default showQuotes=false skips quote and loads it if re-enabled', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final settings = SettingsProvider();
       addTearDown(settings.dispose);
       await settings.loadSettings();
@@ -1595,11 +1613,11 @@ void main() {
       expect(find.textContaining('Dhammapada'), findsOneWidget);
     });
 
-    testWidgets('SettingsScreen toggles Show Quotes, persists preference, and collapses quote tools', (tester) async {
+    testWidgets('SettingsScreen toggles Show Quotes, persists preference, and expands/collapses quote tools', (tester) async {
       final settings = SettingsProvider();
       addTearDown(settings.dispose);
       await settings.loadSettings();
-      expect(settings.showQuotes, isTrue);
+      expect(settings.showQuotes, isFalse);
 
       await tester.pumpWidget(
         await _wrapApp(
@@ -1623,33 +1641,12 @@ void main() {
         find.text('Display a quote when a session completes'),
         findsOneWidget,
       );
-      expect(tester.widget<SwitchListTile>(toggleFinder).value, isTrue);
-
-      // Quote import tools are visible when enabled
-      await tester.scrollUntilVisible(
-        find.text('Create Your Own Quotes'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Import Quotes.json'), findsOneWidget);
-      expect(find.text('Clear Quotes.json'), findsOneWidget);
-
-      // Scroll back slightly and turn Show Quotes off
-      await tester.ensureVisible(toggleFinder);
-      await tester.tap(toggleFinder);
-      await tester.pumpAndSettle();
-
-      expect(settings.showQuotes, isFalse);
       expect(tester.widget<SwitchListTile>(toggleFinder).value, isFalse);
       expect(find.text('Import Quotes.json'), findsNothing);
       expect(find.text('Clear Quotes.json'), findsNothing);
       expect(find.text('Create Your Own Quotes'), findsNothing);
 
-      final persisted = await SettingsProvider().alsoLoad();
-      addTearDown(persisted.dispose);
-      expect(persisted.showQuotes, isFalse);
-
-      // Turn Show Quotes back on -> quote tools reappear
+      // Turn Show Quotes on -> quote import tools appear
       await tester.tap(toggleFinder);
       await tester.pumpAndSettle();
 
@@ -1661,6 +1658,20 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Import Quotes.json'), findsOneWidget);
+      expect(find.text('Clear Quotes.json'), findsOneWidget);
+
+      final persisted = await SettingsProvider().alsoLoad();
+      addTearDown(persisted.dispose);
+      expect(persisted.showQuotes, isTrue);
+
+      // Turn Show Quotes back off -> quote tools collapse
+      await tester.ensureVisible(toggleFinder);
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      expect(settings.showQuotes, isFalse);
+      expect(tester.widget<SwitchListTile>(toggleFinder).value, isFalse);
+      expect(find.text('Import Quotes.json'), findsNothing);
     });
 
     testWidgets('SettingsScreen Show Quotes fits 320px width and 1.8x font scale in dark mode and localized locale', (tester) async {
@@ -1706,7 +1717,7 @@ void main() {
 
       await tester.tap(toggleFinder);
       await tester.pumpAndSettle();
-      expect(settings.showQuotes, isFalse);
+      expect(settings.showQuotes, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

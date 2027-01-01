@@ -23,7 +23,7 @@ class AppSettings {
     this.vibrationConfig = const VibrationConfig(),
     this.transparentWidget = true,
     this.sessionDelaySeconds = 0,
-    this.showQuotes = true,
+    this.showQuotes = false,
   });
 
   AppSettings copyWith({

@@ -8,6 +8,7 @@ import SwiftUI
 
 @main
 struct MeditationWidgetBundle: WidgetBundle {
+    @WidgetBundleBuilder
     var body: some Widget {
         MeditationEndAtWidget()    // default (first in list = shown by default in picker)
         Meditation1HWidget()
@@ -20,5 +21,10 @@ struct MeditationWidgetBundle: WidgetBundle {
         Meditation3_5HWidget()
         Meditation4HWidget()
         MeditationUnlimitedWidget()
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            MeditationLiveActivity()
+        }
+        #endif
     }
 }

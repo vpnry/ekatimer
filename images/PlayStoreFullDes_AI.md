@@ -1,8 +1,8 @@
-ekaTimer — Find your stillness, one breath at a time.
+eka Timer — Find your stillness, one breath at a time.
 
-1. ekaTimer — Your peaceful, distraction-free meditation companion
+1. eka Timer — Your peaceful, distraction-free meditation companion
 
-ekaTimer is a calm, thoughtfully crafted meditation timer designed for both beginners and dedicated practitioners. With flexible timer modes, authentic meditation bells, customizable presets, calendar and trend statistics, CSV import/export, and home screen widgets, ekaTimer supports a steady daily practice without clutter or distractions.
+eka Timer is a calm, thoughtfully crafted meditation timer designed for both beginners and dedicated practitioners. With flexible timer modes, authentic meditation bells, customizable presets, calendar and trend statistics, CSV import/export, and home screen widgets, eka Timer supports a steady daily practice without clutter or distractions.
 
 2. 🕰️ Three Timer Modes
 • Timed: Start quickly with customizable duration presets (1h, 1.5h, 2h, 3h — add as many custom presets as you need) and recently used durations.
@@ -44,4 +44,4 @@ ekaTimer is a calm, thoughtfully crafted meditation timer designed for both begi
 • No accounts, no ads, no subscriptions, and no tracking
 • Free and open-source software (GPLv3), inspired by Meditation Assistant by Trevor Slocum
 
-ekaTimer — Find your stillness, one breath at a time.
+eka Timer — Find your stillness, one breath at a time.

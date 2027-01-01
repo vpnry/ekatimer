@@ -14,11 +14,12 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.enableEdgeToEdge
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
 
     private val WIDGET_CHANNEL = "org.tipitakapali.ekatimer/widget"
     private val BATTERY_CHANNEL = "org.tipitakapali.ekatimer/background_settings"
@@ -29,6 +30,7 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (intent?.getIntExtra("from_alarm", -1) != -1) {
             window.addFlags(

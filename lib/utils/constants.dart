@@ -1,7 +1,7 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'ekaTimer';
+  static const String appName = 'eka Timer';
   static const String appVersion = '1.0.20';
 
   static const int defaultTimerDurationMinutes = 60;

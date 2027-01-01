@@ -1,16 +1,20 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:ekatimer/app.dart';
 import 'package:ekatimer/models/app_settings.dart';
 import 'package:ekatimer/models/meditation_session.dart';
 import 'package:ekatimer/models/timer_mode.dart';
 import 'package:ekatimer/providers/settings_provider.dart';
 import 'package:ekatimer/providers/timer_provider.dart';
 import 'package:ekatimer/services/csv_data_service.dart';
+import 'package:ekatimer/services/live_activity_service.dart';
+import 'package:ekatimer/services/notification_service.dart';
 import 'package:ekatimer/services/persistence_service.dart';
 import 'package:ekatimer/services/background_settings_service.dart';
 import 'package:ekatimer/services/translation_service.dart';
@@ -164,6 +168,8 @@ void main() {
 
       final result = Process.runSync('python3', [
         'scripts/generate_meditation_log_csv.py',
+        '--end-date',
+        '2026-12-31',
         '--output',
         csvFile.path,
       ]);
@@ -495,6 +501,10 @@ void main() {
           'onboarding.ios.statusReady',
           'onboarding.ios.statusDisabled',
           'onboarding.openSetup',
+          'notification.runningTitle',
+          'notification.pausedTitle',
+          'notification.endsAt',
+          'notification.tapToReturn',
         ]),
       );
       expect(
@@ -540,21 +550,21 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('AppSettings defaults showQuotes to true and supports copyWith', () {
+    test('AppSettings defaults showQuotes to false and supports copyWith', () {
       const defaults = AppSettings();
-      expect(defaults.showQuotes, isTrue);
+      expect(defaults.showQuotes, isFalse);
 
-      final hidden = defaults.copyWith(showQuotes: false);
-      expect(hidden.showQuotes, isFalse);
+      final shown = defaults.copyWith(showQuotes: true);
+      expect(shown.showQuotes, isTrue);
 
-      final unchanged = hidden.copyWith(locale: 'vi');
-      expect(unchanged.showQuotes, isFalse);
+      final unchanged = shown.copyWith(locale: 'vi');
+      expect(unchanged.showQuotes, isTrue);
       expect(unchanged.locale, 'vi');
     });
 
     test('PersistenceService & SettingsProvider persist showQuotes and preserve user quotes', () async {
       final initial = await PersistenceService.loadSettings();
-      expect(initial.showQuotes, isTrue);
+      expect(initial.showQuotes, isFalse);
 
       final provider = SettingsProvider();
       addTearDown(provider.dispose);
@@ -562,24 +572,24 @@ void main() {
       provider.addListener(() => notifyCount++);
 
       await provider.loadSettings();
-      expect(provider.showQuotes, isTrue);
+      expect(provider.showQuotes, isFalse);
 
       await provider.setUserQuotes('["Mindful breath."]');
-      await provider.setShowQuotes(false);
-      expect(provider.showQuotes, isFalse);
+      await provider.setShowQuotes(true);
+      expect(provider.showQuotes, isTrue);
       expect(notifyCount, greaterThanOrEqualTo(2));
 
-      // Fresh provider reload picks up persisted false while retaining custom quotes
+      // Fresh provider reload picks up persisted true while retaining custom quotes
       final reloaded = SettingsProvider();
       addTearDown(reloaded.dispose);
       await reloaded.loadSettings();
-      expect(reloaded.showQuotes, isFalse);
+      expect(reloaded.showQuotes, isTrue);
       expect(await reloaded.getUserQuotes(), '["Mindful breath."]');
 
-      await reloaded.setShowQuotes(true);
-      expect(reloaded.showQuotes, isTrue);
-      final afterReEnable = await PersistenceService.loadSettings();
-      expect(afterReEnable.showQuotes, isTrue);
+      await reloaded.setShowQuotes(false);
+      expect(reloaded.showQuotes, isFalse);
+      final afterDisable = await PersistenceService.loadSettings();
+      expect(afterDisable.showQuotes, isFalse);
     });
   });
 
@@ -592,6 +602,273 @@ void main() {
       expect(await PersistenceService.isOnboardingCompleted(), isFalse);
       await PersistenceService.setOnboardingCompleted(true);
       expect(await PersistenceService.isOnboardingCompleted(), isTrue);
+    });
+  });
+
+  group('Android background session notification', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('org.tipitakapali.ekatimer/background_settings'),
+        (call) async => false,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        (call) async => null,
+      );
+    });
+
+    tearDown(() {
+      NotificationService.testShowOngoingHandler = null;
+      NotificationService.testCancelOngoingHandler = null;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('org.tipitakapali.ekatimer/background_settings'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        null,
+      );
+    });
+
+    test('syncs countdown, count-up, paused, and idle states accurately', () async {
+      final translations = await TranslationService.loadTranslations();
+      final t = TranslationService(
+        translations: translations,
+        locale: 'en',
+        child: const SizedBox.shrink(),
+      );
+
+      final shownCalls = <Map<String, dynamic>>[];
+      var cancelCount = 0;
+
+      NotificationService.testShowOngoingHandler = ({
+        required String title,
+        required String body,
+        required bool usesChronometer,
+        required bool countDown,
+        required int? whenTimestampMs,
+      }) async {
+        shownCalls.add({
+          'title': title,
+          'body': body,
+          'usesChronometer': usesChronometer,
+          'countDown': countDown,
+          'whenTimestampMs': whenTimestampMs,
+        });
+      };
+      NotificationService.testCancelOngoingHandler = () async {
+        cancelCount++;
+      };
+
+      final timer = TimerProvider();
+      addTearDown(() {
+        timer.reset();
+        timer.dispose();
+      });
+
+      // Idle -> cancels, does not show
+      await syncBackgroundSessionNotification(timerProvider: timer, t: t);
+      expect(shownCalls, isEmpty);
+      expect(cancelCount, 1);
+
+      // Running Timed mode with intention -> live countdown chronometer
+      timer.configure(
+        mode: TimerMode.timed,
+        durationMinutes: 30,
+        intention: 'Breath awareness',
+      );
+      await timer.startSession();
+      await syncBackgroundSessionNotification(
+        timerProvider: timer,
+        t: t,
+        now: DateTime.now(),
+      );
+      expect(shownCalls.length, 1);
+      expect(shownCalls.last['title'], 'Meditation in Progress · Breath awareness');
+      expect(shownCalls.last['body'], contains('Ends at '));
+      expect(shownCalls.last['body'], contains('Tap to return'));
+      expect(shownCalls.last['usesChronometer'], isTrue);
+      expect(shownCalls.last['countDown'], isTrue);
+      expect(
+        shownCalls.last['whenTimestampMs'],
+        timer.endTime!.millisecondsSinceEpoch,
+      );
+
+      // Paused -> non-chronometer paused notification
+      await timer.pauseSession();
+      await syncBackgroundSessionNotification(timerProvider: timer, t: t);
+      expect(shownCalls.length, 2);
+      expect(shownCalls.last['title'], 'Meditation Paused · Breath awareness');
+      expect(shownCalls.last['usesChronometer'], isFalse);
+
+      // Unlimited running -> live count-up chronometer
+      timer.reset();
+      expect(cancelCount, greaterThanOrEqualTo(2));
+      timer.configure(mode: TimerMode.unlimited);
+      await timer.startSession();
+      final fixedNow = DateTime.now();
+      await syncBackgroundSessionNotification(
+        timerProvider: timer,
+        t: t,
+        now: fixedNow,
+      );
+      expect(shownCalls.last['title'], 'Meditation in Progress');
+      expect(shownCalls.last['usesChronometer'], isTrue);
+      expect(shownCalls.last['countDown'], isFalse);
+      expect(
+        shownCalls.last['whenTimestampMs'],
+        fixedNow.millisecondsSinceEpoch - (timer.elapsedSeconds * 1000),
+      );
+    });
+  });
+
+  group('iOS Live Activity lifecycle', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('org.tipitakapali.ekatimer/background_settings'),
+        (call) async => false,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        (call) async => null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        (call) async => null,
+      );
+    });
+
+    tearDown(() {
+      LiveActivityService.testStartOrUpdateHandler = null;
+      LiveActivityService.testEndAllHandler = null;
+      NotificationService.testShowOngoingHandler = null;
+      NotificationService.testCancelOngoingHandler = null;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('org.tipitakapali.ekatimer/background_settings'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('xyz.luan/audioplayers.global'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('com.gdelataillade.alarm/api'),
+        null,
+      );
+    });
+
+    test('starts, pauses, resumes, handles unlimited mode, and ends Live Activity', () async {
+      final updates = <Map<String, dynamic>>[];
+      var endCalls = 0;
+
+      LiveActivityService.testStartOrUpdateHandler = ({
+        required String sessionId,
+        required bool isPaused,
+        required bool isUnlimited,
+        required int startTimeMs,
+        required int? endTimeMs,
+        required String pausedDisplayTime,
+        required String title,
+        required String subtitle,
+        required String? intention,
+      }) async {
+        updates.add({
+          'sessionId': sessionId,
+          'isPaused': isPaused,
+          'isUnlimited': isUnlimited,
+          'startTimeMs': startTimeMs,
+          'endTimeMs': endTimeMs,
+          'pausedDisplayTime': pausedDisplayTime,
+          'title': title,
+          'subtitle': subtitle,
+          'intention': intention,
+        });
+      };
+      LiveActivityService.testEndAllHandler = () async {
+        endCalls++;
+      };
+
+      final timer = TimerProvider();
+      addTearDown(() {
+        timer.reset();
+        timer.dispose();
+      });
+
+      // Idle -> ends any lingering Live Activity
+      await timer.syncLiveActivity();
+      expect(updates, isEmpty);
+      expect(endCalls, 1);
+
+      // Start timed session with intention
+      timer.configure(
+        mode: TimerMode.timed,
+        durationMinutes: 45,
+        intention: 'Metta',
+      );
+      await timer.startSession();
+      expect(updates.length, 1);
+      expect(updates.last['isPaused'], isFalse);
+      expect(updates.last['isUnlimited'], isFalse);
+      expect(updates.last['endTimeMs'], timer.endTime!.millisecondsSinceEpoch);
+      expect(updates.last['subtitle'], contains('Ends at '));
+      expect(updates.last['intention'], 'Metta');
+
+      // Pause -> updates Live Activity to paused state
+      await timer.pauseSession();
+      expect(updates.length, 2);
+      expect(updates.last['isPaused'], isTrue);
+      expect(updates.last['title'], 'Meditation Paused');
+
+      // Resume -> updates Live Activity back to running with shifted endTime
+      await timer.resumeSession();
+      expect(updates.length, 3);
+      expect(updates.last['isPaused'], isFalse);
+      expect(updates.last['endTimeMs'], timer.endTime!.millisecondsSinceEpoch);
+
+      // Reset -> ends Live Activity
+      timer.reset();
+      expect(endCalls, greaterThanOrEqualTo(2));
+
+      // Unlimited session -> isUnlimited true, null endTimeMs
+      timer.configure(mode: TimerMode.unlimited);
+      await timer.startSession();
+      expect(updates.last['isUnlimited'], isTrue);
+      expect(updates.last['endTimeMs'], isNull);
+      expect(updates.last['isPaused'], isFalse);
     });
   });
 }

@@ -136,16 +136,19 @@ class _StatsScreenState extends State<StatsScreen>
             ],
           ),
         ),
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _buildOverviewTab(context, sessionProvider),
-            _buildSessionsTab(context, sessionProvider),
-            _buildCalendarTab(context, sessionProvider),
-            _buildWeeklyTab(context, sessionProvider),
-            _buildMonthlyTab(context, sessionProvider),
-            _buildYearlyTab(context, sessionProvider),
-          ],
+        body: SafeArea(
+          top: false,
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              _buildOverviewTab(context, sessionProvider),
+              _buildSessionsTab(context, sessionProvider),
+              _buildCalendarTab(context, sessionProvider),
+              _buildWeeklyTab(context, sessionProvider),
+              _buildMonthlyTab(context, sessionProvider),
+              _buildYearlyTab(context, sessionProvider),
+            ],
+          ),
         ),
       ),
     );

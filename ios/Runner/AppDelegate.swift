@@ -6,6 +6,27 @@ import AVFoundation
 import BackgroundTasks
 import UserNotifications
 import AudioToolbox
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
+
+#if canImport(ActivityKit)
+@available(iOS 16.2, *)
+struct MeditationActivityAttributes: ActivityAttributes {
+  public struct ContentState: Codable, Hashable {
+    var isPaused: Bool
+    var isUnlimited: Bool
+    var startDate: Date
+    var endDate: Date?
+    var pausedDisplayTime: String
+    var title: String
+    var subtitle: String
+    var intention: String?
+  }
+
+  var sessionId: String
+}
+#endif
 
 // File-private storage for widget action data received from deep links.
 // Used by the method channel handler to respond to Flutter's getWidgetAction call.
@@ -82,6 +103,7 @@ fileprivate var _widgetActionData: [String: Any]? = nil
     setupAlarmChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
     setupWidgetChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
     setupBackgroundSettingsChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    setupLiveActivityChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
   }
 
   // MARK: - UNUserNotificationCenterDelegate
@@ -250,6 +272,98 @@ fileprivate var _widgetActionData: [String: Any]? = nil
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private func setupLiveActivityChannel(binaryMessenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "org.tipitakapali.ekatimer/live_activity",
+      binaryMessenger: binaryMessenger
+    )
+
+    channel.setMethodCallHandler { (call, result) in
+      #if canImport(ActivityKit)
+      if #available(iOS 16.2, *) {
+        switch call.method {
+        case "startOrUpdate":
+          guard let args = call.arguments as? [String: Any] else {
+            result(false)
+            return
+          }
+          let sessionId = args["sessionId"] as? String ?? "active"
+          let isPaused = args["isPaused"] as? Bool ?? false
+          let isUnlimited = args["isUnlimited"] as? Bool ?? false
+          let startTimeMs = (args["startTimeMs"] as? NSNumber)?.int64Value
+            ?? Int64(Date().timeIntervalSince1970 * 1000)
+          let endTimeMs = (args["endTimeMs"] as? NSNumber)?.int64Value
+          let pausedDisplayTime = args["pausedDisplayTime"] as? String ?? "00:00"
+          let title = args["title"] as? String ?? "Meditating"
+          let subtitle = args["subtitle"] as? String ?? ""
+          let rawIntention = args["intention"] as? String
+          let intention = (rawIntention?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? rawIntention
+            : nil
+
+          let startDate = Date(timeIntervalSince1970: TimeInterval(startTimeMs) / 1000.0)
+          let endDate: Date? = endTimeMs.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000.0) }
+
+          let state = MeditationActivityAttributes.ContentState(
+            isPaused: isPaused,
+            isUnlimited: isUnlimited,
+            startDate: startDate,
+            endDate: endDate,
+            pausedDisplayTime: pausedDisplayTime,
+            title: title,
+            subtitle: subtitle,
+            intention: intention
+          )
+          let staleDate: Date? = (!isPaused && !isUnlimited) ? endDate : nil
+          let content = ActivityContent(state: state, staleDate: staleDate)
+
+          Task {
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+              DispatchQueue.main.async { result(false) }
+              return
+            }
+
+            let existing = Activity<MeditationActivityAttributes>.activities
+            if let current = existing.first {
+              for extra in existing.dropFirst() {
+                await extra.end(nil, dismissalPolicy: .immediate)
+              }
+              await current.update(content)
+              DispatchQueue.main.async { result(true) }
+            } else {
+              do {
+                let attributes = MeditationActivityAttributes(sessionId: sessionId)
+                _ = try Activity<MeditationActivityAttributes>.request(
+                  attributes: attributes,
+                  content: content,
+                  pushType: nil
+                )
+                DispatchQueue.main.async { result(true) }
+              } catch {
+                print("AppDelegate: Failed to start Live Activity: \(error)")
+                DispatchQueue.main.async { result(false) }
+              }
+            }
+          }
+
+        case "endAll":
+          Task {
+            for activity in Activity<MeditationActivityAttributes>.activities {
+              await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            DispatchQueue.main.async { result(true) }
+          }
+
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+        return
+      }
+      #endif
+      result(false)
     }
   }
 

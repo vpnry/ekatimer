@@ -51,13 +51,6 @@ class _MeditationScreenState extends State<MeditationScreen>
       _applyScreenControl();
       _resetDimTimer();
     });
-
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        systemNavigationBarColor: Colors.transparent,
-        statusBarColor: Colors.transparent,
-      ),
-    );
   }
 
   @override
@@ -65,12 +58,6 @@ class _MeditationScreenState extends State<MeditationScreen>
     _pulseController.dispose();
     _dimTimer?.cancel();
     WakelockPlus.disable();
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        systemNavigationBarColor: null,
-        statusBarColor: null,
-      ),
-    );
     super.dispose();
   }
 
@@ -161,10 +148,23 @@ class _MeditationScreenState extends State<MeditationScreen>
     final theme = isDark ? AppTheme.darkTheme : AppTheme.lightTheme;
 
     // Show delay countdown, handle skip on tap
+    final overlayStyle = meditationOverlayStyle(
+      isDark: isDark,
+      isAutoDimmed: _isAutoDimmed,
+      showDimOverlay: _showDimOverlay,
+    );
+
     if (timerProvider.state == TimerState.delaying) {
-      return Theme(
-        data: theme,
-        child: _buildDelayScreen(context, timerProvider, t),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: meditationOverlayStyle(
+          isDark: isDark,
+          isAutoDimmed: false,
+          showDimOverlay: false,
+        ),
+        child: Theme(
+          data: theme,
+          child: _buildDelayScreen(context, timerProvider, t),
+        ),
       );
     }
 
@@ -186,7 +186,9 @@ class _MeditationScreenState extends State<MeditationScreen>
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
-    return Theme(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Theme(
       data: theme,
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
@@ -214,11 +216,13 @@ class _MeditationScreenState extends State<MeditationScreen>
               ),
 
               if (_showDimOverlay)
-                IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: 0.45,
-                    duration: const Duration(milliseconds: 800),
-                    child: Container(color: Colors.black),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: 0.45,
+                      duration: const Duration(milliseconds: 800),
+                      child: Container(color: Colors.black),
+                    ),
                   ),
                 ),
 
@@ -258,10 +262,10 @@ class _MeditationScreenState extends State<MeditationScreen>
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: Colors.white.withValues(
-                                        alpha: 0.62,
+                                        alpha: 0.42,
                                       ),
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w400,
                                       letterSpacing: 0.3,
                                       height: 1.35,
                                     ),
@@ -274,11 +278,11 @@ class _MeditationScreenState extends State<MeditationScreen>
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: Colors.white.withValues(
-                                        alpha: 0.05,
+                                        alpha: 0.04,
                                       ),
                                       border: Border.all(
                                         color: Colors.white.withValues(
-                                          alpha: 0.14,
+                                          alpha: 0.12,
                                         ),
                                         width: 1,
                                       ),
@@ -286,7 +290,7 @@ class _MeditationScreenState extends State<MeditationScreen>
                                     child: Icon(
                                       Icons.nights_stay_outlined,
                                       color: Colors.white.withValues(
-                                        alpha: 0.50,
+                                        alpha: 0.42,
                                       ),
                                       size: 28,
                                     ),
@@ -300,7 +304,7 @@ class _MeditationScreenState extends State<MeditationScreen>
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: Colors.white.withValues(
-                                        alpha: 0.44,
+                                        alpha: 0.38,
                                       ),
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w300,
@@ -425,6 +429,7 @@ class _MeditationScreenState extends State<MeditationScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -895,4 +900,48 @@ class _MeditationScreenState extends State<MeditationScreen>
       );
     }
   }
+}
+
+/// Computes the Android/iOS system status-bar and navigation-bar overlay style
+/// for [MeditationScreen], ensuring the status bar dims/darkens alongside the
+/// dim overlay even when the app is in Light Mode.
+SystemUiOverlayStyle meditationOverlayStyle({
+  required bool isDark,
+  required bool isAutoDimmed,
+  required bool showDimOverlay,
+}) {
+  if (isAutoDimmed) {
+    return const SystemUiOverlayStyle(
+      statusBarColor: Colors.black,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.black,
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
+  if (showDimOverlay) {
+    return const SystemUiOverlayStyle(
+      statusBarColor: Color(0x73000000),
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Color(0x73000000),
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness:
+        isDark ? Brightness.light : Brightness.dark,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
 }

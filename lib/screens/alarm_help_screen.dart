@@ -124,7 +124,9 @@ class _AlarmHelpScreenState extends State<AlarmHelpScreen>
         appBar: AppBar(
           title: Text(t.translate('alarmHelp.title')),
         ),
-        body: SingleChildScrollView(
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,6 +226,7 @@ class _AlarmHelpScreenState extends State<AlarmHelpScreen>
               ],
             ],
           ),
+        ),
         ),
       ),
     );

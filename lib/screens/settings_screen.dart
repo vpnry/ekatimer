@@ -44,7 +44,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       data: theme,
       child: Scaffold(
         appBar: AppBar(title: Text(t.translate('settings.title'))),
-        body: ListView(
+        body: SafeArea(
+          top: false,
+          child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
             _buildSectionHeader(
@@ -490,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             const SizedBox(height: 32),
           ],
+        ),
         ),
       ),
     );
@@ -937,7 +940,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: const Text('Import Sessions'),
           content: Text(
             'Found ${sessions.length} session${sessions.length == 1 ? '' : 's'} in the CSV file.\n\n'
-            'Import them into ekaTimer?',
+            'Import them into eka Timer?',
           ),
           actions: [
             TextButton(
@@ -1242,7 +1245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Here is the ekaTimer CSV format:',
+                'Here is the eka Timer CSV format:',
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -1346,11 +1349,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // ── ekaTimer ─────────────────────────────────────────
-              _buildSectionLabel(context, 'ekaTimer'),
+              // ── eka Timer ────────────────────────────────────────
+              _buildSectionLabel(context, 'eka Timer'),
               const SizedBox(height: 8),
               const Text(
-                'ekaTimer is distributed under the GNU General Public '
+                'eka Timer is distributed under the GNU General Public '
                 'License v3 (GPLv3).',
               ),
               const SizedBox(height: 8),
@@ -1381,7 +1384,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildSectionLabel(context, 'Meditation Assistant'),
               const SizedBox(height: 8),
               const Text(
-                'While ekaTimer is not a fork of Meditation Assistant (GPLv3) authored by Trevor Slocum, many of its '
+                'While eka Timer is not a fork of Meditation Assistant (GPLv3) authored by Trevor Slocum, many of its '
                 'features were inspired by or derived from studying and '
                 're-implementing concepts found in this project.',
               ),

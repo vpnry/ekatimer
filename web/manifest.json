@@ -1,6 +1,6 @@
 {
-    "name": "ekaTimer",
-    "short_name": "ekaTimer",
+    "name": "eka Timer",
+    "short_name": "eka Timer",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

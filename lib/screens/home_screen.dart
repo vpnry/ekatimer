@@ -265,15 +265,19 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
         (settingsProvider.themeMode == 'deviceTheme' &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
 
-    SystemChrome.setSystemUIOverlayStyle(
-      isDark
-          ? SystemUiOverlayStyle.light.copyWith(
-              statusBarColor: Colors.transparent,
-            )
-          : SystemUiOverlayStyle.dark.copyWith(
-              statusBarColor: AppTheme.lightTheme.scaffoldBackgroundColor,
-            ),
-    );
+    final overlayStyle = isDark
+        ? SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: Brightness.light,
+            systemNavigationBarContrastEnforced: false,
+          )
+        : SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          );
 
     final accentColor = isDark ? AppColors.primaryDark : AppColors.primary;
     final mq = MediaQuery.of(context);
@@ -282,7 +286,9 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
     final isVeryCompactHeight = usableHeight < 580;
     final isNarrowWidth = mq.size.width < 360;
 
-    return Theme(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Theme(
       data: isDark ? AppTheme.darkTheme : AppTheme.lightTheme,
       child: Scaffold(
         body: SafeArea(
@@ -311,6 +317,7 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
                             t.translate('app.splash.subtitle'),
                             style: const TextStyle(fontWeight: FontWeight.w300),
                           ),
+                          const SizedBox(width: 4),
                           Text(
                             t.translate('app.splash.timer'),
                             style: TextStyle(
@@ -384,6 +391,7 @@ class _MeditationHomeScreenState extends State<MeditationHomeScreen>
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -9,9 +9,13 @@ import 'providers/session_provider.dart';
 import 'services/persistence_service.dart';
 import 'services/widget_action_handler.dart';
 import 'services/alarm_service.dart';
+import 'services/live_activity_service.dart';
+import 'services/notification_service.dart';
 import 'services/translation_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/colors.dart';
+import 'utils/time_utils.dart';
+import 'models/timer_mode.dart';
 import 'screens/home_screen.dart';
 import 'screens/meditation_screen.dart';
 
@@ -100,7 +104,7 @@ class _MeditationTimerAppState extends State<MeditationTimerApp> {
           translations: _translations,
           locale: _locale,
           child: MaterialApp(
-            title: 'ekaTimer',
+            title: 'eka Timer',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
@@ -132,7 +136,7 @@ class _SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'ekaTimer',
+              'eka Timer',
               style: Theme.of(context)
                   .textTheme
                   .headlineLarge
@@ -242,19 +246,53 @@ class _AppEntryState extends State<_AppEntry> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        !_initialCheckInProgress &&
-        !_checkingSession &&
-        mounted) {
-      // Defer to the next frame so the widget tree is stable before we
-      // call context.read<TimerProvider>() inside handleWidgetAction.
-      // Without this deferral, a concurrent rebuild triggered by
-      // _onTimerStateChanged → setState can leave the context in a
-      // "deactivated widget" state, causing Provider.read to throw.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _handleResumeWidgetAction();
-      });
+    if (state == AppLifecycleState.paused) {
+      _showBackgroundNotificationIfActive();
+      return;
     }
+
+    if (state == AppLifecycleState.resumed) {
+      NotificationService().cancelOngoingSessionNotification();
+      if (!_initialCheckInProgress && !_checkingSession && mounted) {
+        // Defer to the next frame so the widget tree is stable before we
+        // call context.read<TimerProvider>() inside handleWidgetAction.
+        // Without this deferral, a concurrent rebuild triggered by
+        // _onTimerStateChanged → setState can leave the context in a
+        // "deactivated widget" state, causing Provider.read to throw.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handleResumeWidgetAction();
+        });
+      }
+    }
+  }
+
+  void _showBackgroundNotificationIfActive() {
+    if (!mounted) return;
+    final timerProvider = context.read<TimerProvider>();
+    final t = TranslationService.of(context);
+    _syncLiveActivityLabels(timerProvider, t);
+    syncBackgroundSessionNotification(timerProvider: timerProvider, t: t);
+    if (timerProvider.state == TimerState.running ||
+        timerProvider.state == TimerState.paused) {
+      timerProvider.syncLiveActivity();
+    }
+  }
+
+  void _syncLiveActivityLabels(TimerProvider timerProvider, TranslationService t) {
+    timerProvider.liveActivityRunningTitle = t.translate('notification.runningTitle');
+    timerProvider.liveActivityPausedTitle = t.translate('notification.pausedTitle');
+    timerProvider.liveActivityEndsAtTemplate = t.translate('notification.endsAt');
+    timerProvider.liveActivityTapToReturn = t.translate('notification.tapToReturn');
+    timerProvider.liveActivityAmLabel = t.translate('time.am');
+    timerProvider.liveActivityPmLabel = t.translate('time.pm');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final timerProvider = context.read<TimerProvider>();
+    final t = TranslationService.of(context);
+    _syncLiveActivityLabels(timerProvider, t);
   }
 
   Future<void> _handleResumeWidgetAction() async {
@@ -287,6 +325,9 @@ class _AppEntryState extends State<_AppEntry> with WidgetsBindingObserver {
   }
 
   Future<void> _checkForActiveSession() async {
+    // Clear any lingering background notification now that the app is foregrounded.
+    await NotificationService().cancelOngoingSessionNotification();
+    if (!mounted) return;
     final timerProvider = context.read<TimerProvider>();
 
     // ── 1. Handle widget-tap quick-start FIRST ────────────────────────────
@@ -331,6 +372,7 @@ class _AppEntryState extends State<_AppEntry> with WidgetsBindingObserver {
     }
 
     // ── 4. No action — normal home screen ─────────────────────────────────
+    await LiveActivityService.endAll();
     if (mounted) {
       setState(() {
         _initialCheckInProgress = false;
@@ -350,5 +392,89 @@ class _AppEntryState extends State<_AppEntry> with WidgetsBindingObserver {
     }
 
     return const MeditationHomeScreen();
+  }
+}
+
+/// Syncs the ongoing Android background-session notification to match
+/// [timerProvider]'s current state when the app enters the background.
+Future<void> syncBackgroundSessionNotification({
+  required TimerProvider timerProvider,
+  required TranslationService t,
+  DateTime? now,
+}) async {
+  final state = timerProvider.state;
+  if (state == TimerState.idle || state == TimerState.completed) {
+    await NotificationService().cancelOngoingSessionNotification();
+    return;
+  }
+
+  final intention = timerProvider.sessionIntention?.trim();
+  final tapToReturn = t.translate('notification.tapToReturn');
+
+  if (state == TimerState.paused) {
+    final pausedTitle = t.translate('notification.pausedTitle');
+    final title = (intention != null && intention.isNotEmpty)
+        ? '$pausedTitle · $intention'
+        : pausedTitle;
+    await NotificationService().showOngoingSessionNotification(
+      title: title,
+      body: '${timerProvider.displayTime} · $tapToReturn',
+      usesChronometer: false,
+    );
+    return;
+  }
+
+  final runningTitle = t.translate('notification.runningTitle');
+  final title = (intention != null && intention.isNotEmpty)
+      ? '$runningTitle · $intention'
+      : runningTitle;
+
+  if (state == TimerState.delaying) {
+    await NotificationService().showOngoingSessionNotification(
+      title: title,
+      body: tapToReturn,
+      usesChronometer: false,
+    );
+    return;
+  }
+
+  // Running state
+  final current = now ?? DateTime.now();
+  if (timerProvider.timerMode == TimerMode.unlimited) {
+    final effectiveStartMs =
+        current.millisecondsSinceEpoch - (timerProvider.elapsedSeconds * 1000);
+    await NotificationService().showOngoingSessionNotification(
+      title: title,
+      body: tapToReturn,
+      usesChronometer: true,
+      countDown: false,
+      whenTimestampMs: effectiveStartMs,
+    );
+    return;
+  }
+
+  final endTime = timerProvider.endTime;
+  if (endTime != null && endTime.isAfter(current)) {
+    final formattedEnd = TimeUtils.formatTimeOfDay(
+      endTime,
+      amLabel: t.translate('time.am'),
+      pmLabel: t.translate('time.pm'),
+    );
+    final endsAtText = t
+        .translate('notification.endsAt')
+        .replaceAll('{time}', formattedEnd);
+    await NotificationService().showOngoingSessionNotification(
+      title: title,
+      body: '$endsAtText · $tapToReturn',
+      usesChronometer: true,
+      countDown: true,
+      whenTimestampMs: endTime.millisecondsSinceEpoch,
+    );
+  } else {
+    await NotificationService().showOngoingSessionNotification(
+      title: title,
+      body: tapToReturn,
+      usesChronometer: false,
+    );
   }
 }

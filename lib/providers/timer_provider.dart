@@ -9,7 +9,10 @@ import '../services/vibration_service.dart';
 import '../services/database_service.dart';
 import '../services/alarm_service.dart';
 import '../services/background_settings_service.dart';
+import '../services/live_activity_service.dart';
+import '../services/notification_service.dart';
 import '../utils/constants.dart';
+import '../utils/time_utils.dart';
 
 enum TimerState { idle, delaying, running, paused, completed }
 
@@ -48,6 +51,12 @@ class TimerProvider extends ChangeNotifier {
   int volume = 80;
   String alarmNotificationTitle = 'Meditation Complete';
   String alarmNotificationBody = 'Your meditation session has ended.';
+  String liveActivityRunningTitle = 'Meditating';
+  String liveActivityPausedTitle = 'Meditation Paused';
+  String liveActivityEndsAtTemplate = 'Ends at {time}';
+  String liveActivityTapToReturn = 'Tap to return to session';
+  String liveActivityAmLabel = 'AM';
+  String liveActivityPmLabel = 'PM';
 
   int sessionDelaySeconds = 0;
   int _delayRemainingSeconds = 0;
@@ -246,6 +255,7 @@ class TimerProvider extends ChangeNotifier {
 
     await _persistSessionState();
     _startTick();
+    await syncLiveActivity();
     notifyListeners();
   }
 
@@ -285,6 +295,7 @@ class TimerProvider extends ChangeNotifier {
       await _alarmService.cancelAlarm(alarmId);
     }
     await _persistSessionState();
+    await syncLiveActivity();
     notifyListeners();
   }
 
@@ -327,6 +338,7 @@ class TimerProvider extends ChangeNotifier {
 
     _startTick();
     await _persistSessionState();
+    await syncLiveActivity();
     notifyListeners();
   }
 
@@ -334,6 +346,8 @@ class TimerProvider extends ChangeNotifier {
     _stopTick();
 
     await _alarmService.cancelAllAlarms();
+    await NotificationService().cancelOngoingSessionNotification();
+    await LiveActivityService.endAll();
 
     final now = DateTime.now();
     _elapsedSeconds = _calculateElapsedSeconds(now);
@@ -460,7 +474,61 @@ class TimerProvider extends ChangeNotifier {
       _startTick();
     }
 
+    await syncLiveActivity();
     notifyListeners();
+  }
+
+  /// Syncs the iOS Live Activity (Dynamic Island & Lock Screen) with the
+  /// current meditation session state. No-op on non-iOS platforms.
+  Future<void> syncLiveActivity({DateTime? now}) async {
+    if (_state == TimerState.idle || _state == TimerState.completed) {
+      await LiveActivityService.endAll();
+      return;
+    }
+    if (_state == TimerState.delaying) {
+      return;
+    }
+
+    final current = now ?? DateTime.now();
+    final isPaused = _state == TimerState.paused;
+    final isUnlimited = _timerMode == TimerMode.unlimited;
+
+    final DateTime effectiveStart;
+    final DateTime? effectiveEnd;
+    if (!isUnlimited && _endTime != null && _endTime!.millisecondsSinceEpoch > 0) {
+      effectiveEnd = _endTime;
+      effectiveStart = _totalDurationSeconds > 0
+          ? _endTime!.subtract(Duration(seconds: _totalDurationSeconds))
+          : current.subtract(Duration(seconds: _elapsedSeconds));
+    } else {
+      effectiveEnd = null;
+      effectiveStart = current.subtract(Duration(seconds: _elapsedSeconds));
+    }
+
+    final title = isPaused ? liveActivityPausedTitle : liveActivityRunningTitle;
+    String subtitle;
+    if (!isPaused && !isUnlimited && effectiveEnd != null) {
+      final formattedEnd = TimeUtils.formatTimeOfDay(
+        effectiveEnd,
+        amLabel: liveActivityAmLabel,
+        pmLabel: liveActivityPmLabel,
+      );
+      subtitle = liveActivityEndsAtTemplate.replaceAll('{time}', formattedEnd);
+    } else {
+      subtitle = liveActivityTapToReturn;
+    }
+
+    await LiveActivityService.startOrUpdate(
+      sessionId: _currentSessionId ?? 'active',
+      isPaused: isPaused,
+      isUnlimited: isUnlimited,
+      startTimeMs: effectiveStart.millisecondsSinceEpoch,
+      endTimeMs: effectiveEnd?.millisecondsSinceEpoch,
+      pausedDisplayTime: displayTime,
+      title: title,
+      subtitle: subtitle,
+      intention: _sessionIntention,
+    );
   }
 
   Future<void> _persistSessionState() async {
@@ -577,6 +645,8 @@ class TimerProvider extends ChangeNotifier {
     _alarmFired = true;
 
     _stopTick();
+    await NotificationService().cancelOngoingSessionNotification();
+    await LiveActivityService.endAll();
 
     _state = TimerState.completed;
 
@@ -623,6 +693,8 @@ class TimerProvider extends ChangeNotifier {
     _delayTimer?.cancel();
     _delayTimer = null;
     _stopTick();
+    NotificationService().cancelOngoingSessionNotification();
+    LiveActivityService.endAll();
     if (cancelAlarms) {
       _dndRestoreTimer?.cancel();
       _dndRestoreTimer = null;

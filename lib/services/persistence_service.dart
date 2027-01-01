@@ -40,7 +40,7 @@ class PersistenceService {
       transparentWidget: p.getBool(AppConstants.prefTransparentWidget) ?? false,
       sessionDelaySeconds: p.getInt(AppConstants.prefSessionDelay) ?? 0,
       locale: p.getString(AppConstants.prefLocale) ?? 'system',
-      showQuotes: p.getBool(AppConstants.prefShowQuotes) ?? true,
+      showQuotes: p.getBool(AppConstants.prefShowQuotes) ?? false,
 
     );
   }
